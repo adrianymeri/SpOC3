@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Open the test set. Run ONCE, when phase A (the development set) has been
+# reviewed and the method and thesis300/PROTOCOL.md are final.
+#     thesis300/unlock_test.sh
+# It records the commit that is frozen from then on in
+# thesis300/state/TEST_UNLOCKED. The supervisor notices within seconds and
+# starts phase B and the GPU runs; from then on it starts test-set runs only
+# while the code is exactly that commit (it pauses and says so in STATUS.txt
+# otherwise). Do not pull or edit code in this clone after this point.
+set -u
+DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(dirname "$DIR")"
+cd "$REPO" || exit 1
+[ -f "$REPO/campaign/state/env.sh" ] && . "$REPO/campaign/state/env.sh"
+[ -f "$DIR/state/env.sh" ] && . "$DIR/state/env.sh"
+PY="${CAMPAIGN_PYTHON:-python3}"
+mkdir -p "$DIR/state"
+if [ -f "$DIR/state/TEST_UNLOCKED" ]; then
+  echo "the test set is already unlocked:"; cat "$DIR/state/TEST_UNLOCKED"; echo; exit 0
+fi
+"$PY" "$DIR/generate300.py" --check || { echo "the test instances do not match the manifest: not unlocking"; exit 1; }
+if ! git rev-parse HEAD >/dev/null 2>&1; then
+  echo "this is not a git clone: the frozen commit cannot be recorded. Not unlocking."; exit 1
+fi
+DIRTY=$(git status --porcelain --untracked-files=no | head -20)
+if [ -n "$DIRTY" ] && [ "${1:-}" != "--allow-dirty" ]; then
+  echo "tracked files differ from the commit:"; echo "$DIRTY"
+  echo "commit them (or discard them) first, so that the frozen state is a commit."; exit 1
+fi
+"$PY" - "$DIR" "$([ -n "$DIRTY" ] && echo 1 || echo 0)" <<'PYEOF'
+import hashlib, json, os, subprocess, sys, time
+d, dirty = sys.argv[1], sys.argv[2] == "1"
+def git(*a):
+    return subprocess.run(["git"] + list(a), capture_output=True, text=True).stdout.strip()
+def ver(m):
+    try:
+        return __import__(m).__version__
+    except Exception:
+        return None
+doc = {"when": time.strftime("%Y-%m-%d %H:%M:%S"), "commit": git("rev-parse", "HEAD"),
+       "branch": git("rev-parse", "--abbrev-ref", "HEAD"), "dirty": dirty,
+       "manifest_sha256": hashlib.sha256(open(os.path.join(d, "instances300.json"), "rb").read()).hexdigest(),
+       "python": sys.version.split()[0], "numpy": ver("numpy"), "scipy": ver("scipy"),
+       "lightgbm": ver("lightgbm"), "xgboost": ver("xgboost")}
+tmp = os.path.join(d, "state", "TEST_UNLOCKED.tmp")
+json.dump(doc, open(tmp, "w"), indent=1)
+os.replace(tmp, os.path.join(d, "state", "TEST_UNLOCKED"))
+print("test set unlocked; frozen commit", doc["commit"])
+PYEOF

@@ -1,0 +1,606 @@
+#!/usr/bin/env python3
+"""
+aggregate300.py -- turns every run's files into the thesis campaign's results.
+
+Run by the supervisor every 15 minutes (and by status300.sh / snapshot300.sh).
+Reads runs/<instance>/<variant>/{status.json,best.json,anytime.csv,log.txt,
+levels/L<h>h.json} and writes
+
+    results/summary.csv         one row per run: score, budget, state, checks
+    results/levels.csv          one row per run and level reached: the score
+                                the run had when it stopped at that level
+    results/table_test.csv      the sheet's layout for the test set: instance,
+                                level, one column per method of the main table
+    results/table_dev.csv       development set: GBS and its ablations by level
+    results/table_ablation.csv  test subset: GBS and its ablations by level
+    results/table_seeds.csv     test subset: seeds 1..3 of GBS, NE-1 and NE-2
+    results/official.csv        GBS on the ESA instances: score over CPU time
+    results/STATUS.txt          the terminal view (thesis300/status300.sh)
+
+A level's score. When a run stops at a level the supervisor stores the
+submission it has then as levels/L<h>h.json (archive_level below). The table's
+number is that file's score; the file is re-scored by the campaign engine
+when it is first seen and by esa_eval.py (the port of ESA's evaluator) a few
+per pass, oldest first (--verify-all: every one not yet checked). So
+every number in the tables is backed by a stored submission that the official
+scoring code has re-scored. A level without a stored submission (it cannot
+happen in a normal campaign) falls back to the score the run logged when the
+slice ended and is flagged in STATUS.txt.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import os
+import re
+import shutil
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(REPO, "campaign"))
+sys.path.insert(0, REPO)
+
+import config300 as C  # noqa: E402
+
+VERIFY = os.path.join(C.RESULTS, "verify")
+ESA_SECONDS = 300          # esa_eval time per pass (a submission takes 0.1 to 10 s)
+ESA_SECONDS_FINAL = 1800   # ... of the closing pass; --verify-all has no limit
+EPS = 5.0
+NO_VALID = "no valid yet"
+
+
+def read_json(path, default=None):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, obj):
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(obj, f)
+    os.replace(tmp, path)
+
+
+def write_csv(path, header, rows):
+    tmp = path + ".tmp"
+    with open(tmp, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        w.writerows(rows)
+    os.replace(tmp, path)
+
+
+def read_anytime(path):
+    rows = []
+    try:
+        with open(path) as f:
+            r = csv.reader(f)
+            next(r, None)
+            for row in r:
+                if len(row) < 4:
+                    continue
+                try:
+                    rows.append((float(row[0]), row[1], int(float(row[2])), row[5] if len(row) > 5 else ""))
+                except ValueError:
+                    pass
+    except OSError:
+        pass
+    return rows
+
+
+SLICE_END = re.compile(r"session end \(slice-done\) at budget (\d+)s, score (-?[\d,]+)")
+
+
+def slice_ends(path):
+    """(budget s, score) of every slice that stopped at its level, from a CPU run's log.txt."""
+    out = []
+    try:
+        with open(path) as f:
+            for line in f:
+                m = SLICE_END.search(line)
+                if m:
+                    out.append((float(m.group(1)), int(m.group(2).replace(",", ""))))
+    except OSError:
+        pass
+    return out
+
+
+def level_tol(L_s):
+    """A slice stops at the first step past its level: how far past still counts as that level."""
+    return max(60.0, 0.05 * L_s)
+
+
+def logged_score_at(rows, ends, L_s, gpu=False):
+    """The score a run logged at level L_s (seconds): the slice-end line if there is one, else the
+    best anytime row at or before the level (cuda-torso: its last checkpoint row of the slice)."""
+    for bud, sc in ends:
+        if L_s - 0.5 <= bud <= L_s + level_tol(L_s):
+            return sc
+    best = None
+    lim = L_s + (level_tol(L_s) if gpu else 1e-6)
+    for bud, _, sc, _ in rows:
+        if bud <= lim:
+            best = sc if (best is None or gpu) else min(best, sc)
+    return best
+
+
+def level_name(h):
+    return f"L{h:g}h.json"
+
+
+def levels_of(variant, inst):
+    """Every level (hours) at which a run of this variant on this instance can stop."""
+    if C.VARIANT[variant].get("gpu"):
+        return list(C.GPU_LEVELS_H)
+    out = set()
+    for ph in C.PHASES:
+        if (inst, variant) in ph["_keyset"]:
+            out.update(ph["levels_h"])
+    return sorted(out)
+
+
+for _ph in C.PHASES:
+    _ph["_keyset"] = set(_ph["keys"])
+
+
+def archive_level(key):
+    """Store the submission of a run that has just stopped at a level as levels/L<h>h.json.
+
+    Called by the supervisor when a slice ends and again before the next slice starts (so a
+    supervisor that died in between loses nothing). Returns the level (hours) archived, or None."""
+    inst, variant = key
+    rd = C.run_dir(inst, variant)
+    st = read_json(os.path.join(rd, "status.json"))
+    if not st or st.get("state") != "slice-done":
+        return None
+    b = float(st.get("budget_s", 0.0))
+    reached = [h for h in levels_of(variant, inst) if h * 3600.0 - EPS <= b]
+    if not reached:
+        return None
+    h = max(reached)                         # the level the run has just stopped at
+    L = h * 3600.0
+    if b > L + level_tol(L):
+        return None                          # stopped well past a level (a long run): not a level's submission
+    dst = os.path.join(rd, "levels", level_name(h))
+    if os.path.exists(dst):
+        return None
+    src = os.path.join(rd, "best.json")
+    best = read_json(src)
+    if best is None or best.get("score") != st.get("score"):
+        return None                          # best.json and status.json disagree: leave it to the fallback
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    tmp = dst + ".tmp"
+    shutil.copyfile(src, tmp)
+    os.replace(tmp, dst)
+    return h
+
+
+# ------------------------------------------------------------------- checks
+
+_engines = {}
+
+
+def engine_score(inst, best):
+    import numpy as np
+    import torso_engine as te
+    eng = _engines.get(inst)
+    if eng is None:
+        if len(_engines) > 40:
+            _engines.clear()
+        eng = _engines[inst] = te.Engine(C.instance_path(inst))
+    pts = []
+    dvs = best.get("decisionVector", [])
+    if len(dvs) > 20:
+        return None
+    for dv in dvs:
+        p = np.asarray(dv[:-1], dtype=np.int32)
+        if len(p) != eng.n or not eng.is_perm(p):
+            return None
+        pts.append((eng.fitness(p, int(dv[-1])), int(dv[-1])))
+    return -int(te.hv_points(pts, eng.n))
+
+
+def esa_score(inst, best):
+    import esa_eval
+    from torso import Graph
+    g = Graph.load(C.instance_path(inst))
+    pts = []
+    dvs = best.get("decisionVector", [])
+    if len(dvs) > 20:
+        return None
+    for dv in dvs:
+        perm, t = [int(x) for x in dv[:-1]], int(dv[-1])
+        pts.append(esa_eval.evaluate(perm, t, g.bits, g.n))
+    return -int(esa_eval.hypervolume_2d(pts, g.n))
+
+
+def verify_file(inst, variant, tag, path, esa_until):
+    """Engine check when the file is new or has changed; esa_eval while the pass has time left."""
+    if not os.path.exists(path):
+        return None
+    os.makedirs(VERIFY, exist_ok=True)
+    vpath = os.path.join(VERIFY, f"{inst}__{variant}__{tag}.json")
+    v = read_json(vpath, {})
+    mt = os.path.getmtime(path)
+    best = None
+    if v.get("mtime") != mt:
+        best = read_json(path)
+        if best is None:
+            return v or None
+        claimed = best.get("score")
+        if claimed == 0 and not best.get("decisionVector"):
+            v = {"mtime": mt, "claimed": 0, "engine": 0, "engine_ok": True, "esa": 0, "esa_ok": True,
+                 "esa_checked": "nothing to score"}
+        else:
+            es = engine_score(inst, best)
+            v = {"mtime": mt, "claimed": claimed, "engine": es, "engine_ok": es is not None and es == claimed,
+                 "esa": None, "esa_ok": None, "esa_checked": None}
+        write_json(vpath, v)
+    if v.get("esa_ok") is None and time.time() < esa_until:
+        best = best or read_json(path)
+        try:
+            e = esa_score(inst, best)
+            v["esa"] = e
+            v["esa_ok"] = e is not None and e == best.get("score")
+        except Exception as ex:          # never let a check kill the aggregation
+            v["esa_error"] = repr(ex)
+        v["esa_checked"] = time.strftime("%Y-%m-%d %H:%M")
+        write_json(vpath, v)
+    return v
+
+
+# ------------------------------------------------------------------- collect
+
+def board():
+    out = {}
+    path = os.path.join(C.REPO, "leaderboard-references", "esa_leaderboard.csv")
+    try:
+        with open(path) as f:
+            for row in csv.DictReader(f):
+                out.setdefault(row["problem"], []).append((int(row["score"]), row["username"]))
+    except OSError:
+        pass
+    for k in out:
+        out[k].sort()
+    return out
+
+
+def collect(esa_seconds=ESA_SECONDS):
+    now = time.time()
+    esa_until = float("inf") if esa_seconds is None else now + esa_seconds
+    runs = []
+    for inst, variant in C.all_keys():
+        rd = C.run_dir(inst, variant)
+        st = read_json(os.path.join(rd, "status.json"))
+        if st is None:
+            continue
+        gpu = bool(C.VARIANT[variant].get("gpu"))
+        rows = read_anytime(os.path.join(rd, "anytime.csv"))
+        ends = [] if gpu else slice_ends(os.path.join(rd, "log.txt"))
+        score = st.get("score")
+        no_valid = score == 0
+        hb = os.path.join(rd, "heartbeat")
+        last_imp, prev = None, None
+        for bud, w, sc, kind in rows:
+            if sc != 0 and (prev is None or sc < prev):
+                last_imp, prev = w, sc
+        r = {"instance": inst, "variant": variant, "family": C.FAMILY[inst],
+             "set": "test" if C.is_test(inst) else "dev", "gpu": gpu,
+             "state": st.get("state"), "no_valid": no_valid, "score": None if no_valid else score,
+             "budget_s": float(st.get("budget_s", 0.0)), "evaluations": st.get("evaluations"),
+             "endpoint": (st.get("front") or [[None]])[-1][0], "last_improvement_utc": last_imp,
+             "heartbeat_age_min": round((now - os.path.getmtime(hb)) / 60, 1) if os.path.exists(hb) else None,
+             "rows": rows, "ends": ends, "extra": st.get("extra") or {}, "levels": {}}
+        # levels reached
+        for h in levels_of(variant, inst):
+            L = h * 3600.0
+            if r["budget_s"] < L - EPS:
+                continue
+            lf = os.path.join(rd, "levels", level_name(h))
+            stored = read_json(lf) if os.path.exists(lf) else None
+            if stored is not None:
+                sc = stored.get("score")
+                r["levels"][h] = {"score": (NO_VALID if sc == 0 else sc), "stored": True, "path": lf}
+            else:
+                sc = logged_score_at(rows, ends, L, gpu)
+                if sc is not None:
+                    r["levels"][h] = {"score": (NO_VALID if sc == 0 else sc), "stored": False, "path": None}
+        runs.append(r)
+    # checks: level files first (they are final), oldest first; then the current best.json files
+    todo = []
+    for r in runs:
+        for h, lv in r["levels"].items():
+            if lv["stored"]:
+                todo.append((os.path.getmtime(lv["path"]), r, f"L{h:g}h", lv["path"], lv))
+    todo.sort(key=lambda x: x[0])
+    for _, r, tag, path, lv in todo:
+        v = verify_file(r["instance"], r["variant"], tag, path, esa_until) or {}
+        lv["engine_ok"], lv["esa_ok"] = v.get("engine_ok"), v.get("esa_ok")
+    cur = []
+    for r in runs:
+        bp = os.path.join(C.run_dir(r["instance"], r["variant"]), "best.json")
+        if os.path.exists(bp):
+            cur.append((os.path.getmtime(bp), r, bp))
+    cur.sort(key=lambda x: x[0])
+    for _, r, bp in cur:
+        v = verify_file(r["instance"], r["variant"], "current", bp, esa_until) or {}
+        r["engine_ok"], r["esa_ok"] = v.get("engine_ok"), v.get("esa_ok")
+    return runs
+
+
+# -------------------------------------------------------------------- tables
+
+def cell(by, inst, variant, h):
+    r = by.get((inst, variant))
+    if r is None:
+        return ""
+    lv = r["levels"].get(h)
+    return "" if lv is None else lv["score"]
+
+
+def complete_level(by, keys, levels):
+    """The highest level every one of the runs has reached (None if not even the first)."""
+    done = None
+    for h in levels:
+        if all((k in by and h in by[k]["levels"]) for k in keys):
+            done = h
+        else:
+            break
+    return done
+
+
+def rank_stats(by, insts, variants, h):
+    """wins and mean rank of each variant over the instances on which all of them have level h.
+    A tie for the best score is a win for every tied variant; 'no valid yet' ranks last."""
+    wins = {v: 0 for v in variants}
+    ranks = {v: [] for v in variants}
+    counted = 0
+    for inst in insts:
+        vals = {v: cell(by, inst, v, h) for v in variants}
+        if any(x == "" for x in vals.values()):
+            continue
+        counted += 1
+        nums = {v: x for v, x in vals.items() if isinstance(x, int)}
+        for v in variants:
+            if v in nums:
+                rk = 1 + sum(1 for x in nums.values() if x < nums[v])
+                ranks[v].append(rk)
+                if rk == 1:
+                    wins[v] += 1
+            else:
+                ranks[v].append(len(nums) + 1)
+    return counted, wins, ranks
+
+
+def build(esa_seconds=ESA_SECONDS):
+    os.makedirs(C.RESULTS, exist_ok=True)
+    runs = collect(esa_seconds)
+    by = {(r["instance"], r["variant"]): r for r in runs}
+    sup = read_json(os.path.join(C.STATE, "supervisor_status.json"), {})
+    B = board()
+
+    # summary.csv
+    hdr = ["instance", "set", "family", "variant", "label", "state", "score", "budget_h", "evaluations",
+           "endpoint_width", "last_improvement_utc", "engine_check", "esa_eval_check", "heartbeat_age_min"]
+    rows = []
+    for r in runs:
+        rows.append([r["instance"], r["set"], r["family"], r["variant"], C.LABEL[r["variant"]],
+                     (r["state"] or "") + (", no valid ordering yet" if r["no_valid"] else ""),
+                     "" if r["score"] is None else r["score"], round(r["budget_s"] / 3600, 3), r["evaluations"],
+                     r["endpoint"], r["last_improvement_utc"], r.get("engine_ok"), r.get("esa_ok"),
+                     r["heartbeat_age_min"]])
+    write_csv(os.path.join(C.RESULTS, "summary.csv"), hdr, rows)
+
+    # levels.csv
+    rows = []
+    for r in runs:
+        for h in sorted(r["levels"]):
+            lv = r["levels"][h]
+            rows.append([r["instance"], r["set"], r["family"], r["variant"], h, lv["score"],
+                         "stored" if lv["stored"] else "logged", lv.get("engine_ok"), lv.get("esa_ok")])
+    write_csv(os.path.join(C.RESULTS, "levels.csv"),
+              ["instance", "set", "family", "variant", "level_h", "score", "source", "engine_check", "esa_eval_check"],
+              rows)
+
+    # table_test.csv: the sheet's data layout (one block per level)
+    cpu_cols = [m for m in C.TABLE_METHODS if not C.VARIANT[m].get("gpu")]
+    rows = []
+    for h in C.LEVELS_H:
+        for k, inst in enumerate(C.TEST, 1):
+            vals = []
+            for m in C.TABLE_METHODS:
+                if C.VARIANT[m].get("gpu") and h not in C.GPU_LEVELS_H:
+                    vals.append("—")
+                else:
+                    vals.append(cell(by, inst, m, h))
+            if any(v != "" and v != "—" for v in vals):
+                rows.append([k, inst, C.FAMILY[inst], h] + vals)
+    write_csv(os.path.join(C.RESULTS, "table_test.csv"),
+              ["#", "instance", "family", "level_h"] + [C.LABEL[m] for m in C.TABLE_METHODS], rows)
+
+    def simple_table(name, insts, variants, levels):
+        out = []
+        for h in levels:
+            for k, inst in enumerate(insts, 1):
+                vals = [cell(by, inst, v, h) for v in variants]
+                if any(v != "" for v in vals):
+                    out.append([k, inst, C.FAMILY[inst], h] + vals)
+        write_csv(os.path.join(C.RESULTS, name), ["#", "instance", "family", "level_h"] + [C.LABEL[v] for v in variants], out)
+
+    abl = [C.PROPOSED] + C.ABLATIONS
+    simple_table("table_dev.csv", C.DEV, abl, sorted(set(C.LEVELS_H + C.DEV_LONG_LEVELS_H)))
+    simple_table("table_ablation.csv", C.SUBSET, abl, C.LEVELS_H)
+    seeds = []
+    for m in C.SEEDED:
+        seeds += [m] + [v for v in C.SEED_VARIANTS if v.split("@")[0] == m]
+    seeds = [v for v in seeds if v in C.VARIANT]
+    simple_table("table_seeds.csv", C.SUBSET, seeds, C.LEVELS_H)
+
+    # official.csv: GBS on the ESA instances over CPU time
+    marks = [1, 2, 4, 8, 24, 72, 168, 336, 621.5, 720, 1000]
+    rows = []
+    for inst, variant in C.LONG_RUNS:
+        r = by.get((inst, variant))
+        if r is None:
+            continue
+        top = B.get(inst, [(None, "")])[0]
+        for h in marks:
+            if r["budget_s"] >= h * 3600 - EPS:
+                sc = logged_score_at(r["rows"], r["ends"], h * 3600.0)
+                rank = (1 + sum(1 for s, _ in B.get(inst, []) if s < sc)) if (sc is not None and inst in B) else ""
+                rows.append([inst, variant, h, sc, rank, top[0], top[1]])
+        if r["score"] is not None:
+            rank = (1 + sum(1 for s, _ in B.get(inst, []) if s < r["score"])) if inst in B else ""
+            rows.append([inst, variant, round(r["budget_s"] / 3600, 2), r["score"], rank, top[0], top[1]])
+    write_csv(os.path.join(C.RESULTS, "official.csv"),
+              ["instance", "variant", "cpu_h", "score", "esa_virtual_rank", "esa_top_score", "esa_top_team"], rows)
+
+    status_txt(runs, by, sup, B)
+
+
+def status_txt(runs, by, sup, B):
+    end = time.mktime(time.strptime(C.END, "%Y-%m-%dT%H:%M:%S"))
+    out = [f"Thesis campaign (300 test instances) -- {time.strftime('%Y-%m-%d %H:%M')} (server time), "
+           f"end {C.END.replace('T', ' ')} ({(end - time.time()) / 86400:.1f} days left)"]
+    if os.path.exists(os.path.join(C.STATE, "STOP")):
+        out.append("STOPPED (thesis300/state/STOP exists; thesis300/start300.sh --resume continues)")
+    unlock = read_json(os.path.join(C.STATE, C.UNLOCK), None)
+    if sup:
+        out.append(f"supervisor pid {sup.get('pid')}, updated {sup.get('updated')}; {len(sup.get('running', {}))} CPU runs active; "
+                   f"GPU: {sup.get('gpu') or '-'}; phase {sup.get('phase') or '-'}"
+                   + (f" at level {sup.get('phase_level_h'):g} h" if sup.get("phase_level_h") else ""))
+    if unlock:
+        out.append(f"test set: UNLOCKED on {unlock.get('when')} at commit {str(unlock.get('commit'))[:12]}"
+                   + (" (working tree had uncommitted changes)" if unlock.get("dirty") else ""))
+    else:
+        out.append("test set: LOCKED (phases B, C, D and the GPU wait for thesis300/unlock_test.sh)")
+    if (sup or {}).get("test_paused"):
+        out.append(f"TEST SET PAUSED: {sup['test_paused']} (no new test-set run starts until the code is the frozen commit)")
+    out.append("")
+    out.append("PHASES: runs that have reached each level")
+    for ph in C.PHASES:
+        lv = ph["levels_h"]
+        cnt = [sum(1 for k in ph["keys"] if k in by and h in by[k]["levels"]) for h in lv]
+        done = "   complete" if cnt[-1] == len(ph["keys"]) else ""
+        out.append(f"  {ph['name']}  {len(ph['keys']):>5} runs   " + "  ".join(f"{h:g} h: {c}" for h, c in zip(lv, cnt))
+                   + done + f"   ({ph['title']})")
+    if C.GPU_KEYS:
+        cnt = [sum(1 for k in C.GPU_KEYS if k in by and h in by[k]["levels"]) for h in C.GPU_LEVELS_H]
+        out.append(f"  GPU {len(C.GPU_KEYS):>4} runs   " + "  ".join(f"{h:g} h: {c}" for h, c in zip(C.GPU_LEVELS_H, cnt))
+                   + "   (cuda-torso on the test set)")
+    out.append("")
+
+    def block(title, insts, variants, levels, by_family=False):
+        keys = [(i, v) for i in insts for v in variants if not C.VARIANT[v].get("gpu")]
+        L = complete_level(by, keys, levels)
+        if L is None:
+            out.append(f"{title}: no level complete yet")
+            out.append("")
+            return
+        vs = [v for v in variants if not (C.VARIANT[v].get("gpu") and L not in C.GPU_LEVELS_H)]
+        gpu_vs = [v for v in vs if C.VARIANT[v].get("gpu")]
+        if gpu_vs and not all(((i, v) in by and L in by[(i, v)]["levels"]) for i in insts for v in gpu_vs):
+            vs = [v for v in vs if v not in gpu_vs]
+            note = " (GPU runs not all at this level yet: left out)"
+        else:
+            note = ""
+        counted, wins, ranks = rank_stats(by, insts, vs, L)
+        out.append(f"{title}, at {L:g} h per run, {counted} instances{note}: wins / mean rank")
+        for v in vs:
+            rk = ranks[v]
+            line = f"  {C.LABEL[v]:<24} wins {wins[v]:>3}   mean rank {sum(rk) / len(rk):.2f}" if rk else f"  {C.LABEL[v]:<24} -"
+            if by_family and v == C.PROPOSED:
+                parts = []
+                for fam in C.FAMILIES:
+                    fi = [i for i in insts if C.FAMILY[i] == fam]
+                    c2, w2, _ = rank_stats(by, fi, vs, L)
+                    parts.append(f"{fam} {w2[v]}/{c2}")
+                line += "   (" + ", ".join(parts) + ")"
+            out.append(line)
+        out.append("")
+
+    block("DEVELOPMENT SET, GBS and its ablations", C.DEV, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
+    block("TEST SET, all methods", C.TEST, C.TABLE_METHODS, C.LEVELS_H, by_family=True)
+    block("TEST SUBSET, GBS and its ablations", C.SUBSET, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
+
+    out.append("ESA INSTANCES, long runs of GBS: score, CPU-hours, virtual rank; the board's top entry")
+    for inst, variant in C.LONG_RUNS:
+        r = by.get((inst, variant))
+        top = B.get(inst, [(None, "")])[0]
+        if r is None or r["score"] is None:
+            out.append(f"  {inst:<14} -")
+            continue
+        rank = 1 + sum(1 for s, _ in B.get(inst, []) if s < r["score"])
+        out.append(f"  {inst:<14} {r['score']:>12,}   {r['budget_s'] / 3600:>8.1f} h   #{rank}   "
+                   f"top {top[0]:,} {top[1]}" if top[0] is not None else f"  {inst:<14} {r['score']:>12,}")
+    out.append("")
+
+    alerts = []
+    n_lv = n_stored = n_eng = n_esa = 0
+    for r in runs:
+        for h, lv in r["levels"].items():
+            n_lv += 1
+            if lv["stored"]:
+                n_stored += 1
+                if lv.get("engine_ok"):
+                    n_eng += 1
+                if lv.get("esa_ok"):
+                    n_esa += 1
+                if lv.get("engine_ok") is False:
+                    alerts.append(f"engine re-score MISMATCH: {r['instance']}/{r['variant']} at {h:g} h")
+                if lv.get("esa_ok") is False:
+                    alerts.append(f"esa_eval re-score MISMATCH: {r['instance']}/{r['variant']} at {h:g} h")
+            else:
+                alerts.append(f"level without a stored submission (logged score used): {r['instance']}/{r['variant']} at {h:g} h")
+        if r.get("engine_ok") is False:
+            alerts.append(f"engine re-score MISMATCH (current): {r['instance']}/{r['variant']}")
+        if r.get("esa_ok") is False:
+            alerts.append(f"esa_eval re-score MISMATCH (current): {r['instance']}/{r['variant']}")
+        if (r["heartbeat_age_min"] or 0) > 30 and r["state"] in ("running", "periodic", "initial"):
+            key = f"{r['instance']}/{r['variant']}"
+            if key in (sup or {}).get("running", {}):
+                alerts.append(f"no heartbeat for {r['heartbeat_age_min']:.0f} min: {key}")
+    for p in (sup or {}).get("parked", []):
+        alerts.append(f"parked after repeated crashes: {p}")
+    out.append(f"checks: {n_lv} level scores, {n_stored} with a stored submission; engine confirmed {n_eng}, "
+               f"esa_eval confirmed {n_esa} so far")
+    out.append("ALERTS: " + ("none" if not alerts else f"{len(alerts)}"))
+    out += ["  " + a for a in alerts[:40]]
+    if len(alerts) > 40:
+        out.append(f"  ... and {len(alerts) - 40} more")
+    txt = "\n".join(out) + "\n"
+    tmp = os.path.join(C.RESULTS, "STATUS.txt.tmp")
+    with open(tmp, "w") as f:
+        f.write(txt)
+    os.replace(tmp, os.path.join(C.RESULTS, "STATUS.txt"))
+    return txt
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--final", action="store_true", help="the closing pass: up to 30 minutes of esa_eval checks")
+    ap.add_argument("--verify-all", action="store_true", help="esa_eval on every stored submission not yet checked")
+    ap.add_argument("--esa-seconds", type=float, default=None, help="esa_eval time in this pass")
+    ap.add_argument("--print", action="store_true", help="print STATUS.txt afterwards")
+    a = ap.parse_args()
+    import fcntl
+    os.makedirs(C.STATE, exist_ok=True)
+    with open(os.path.join(C.STATE, "aggregate.lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        secs = None if a.verify_all else (a.esa_seconds if a.esa_seconds is not None
+                                          else (ESA_SECONDS_FINAL if a.final else ESA_SECONDS))
+        build(esa_seconds=secs)
+    if a.print:
+        print(open(os.path.join(C.RESULTS, "STATUS.txt")).read())
+
+
+if __name__ == "__main__":
+    main()

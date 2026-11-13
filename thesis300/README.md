@@ -1,0 +1,104 @@
+# thesis300: the thesis campaign on 300 test instances
+
+GBS (the thesis method, `campaign/methods/gbsnn.py`) against the nine methods of the OLA 2027 study, on 300 new
+instances, at equal computing time. What is measured and how it is judged is fixed in [`PROTOCOL.md`](PROTOCOL.md);
+the method is described in [`METHOD.md`](METHOD.md). This file is the operating manual for the server.
+
+The campaign reuses the OLA 2027 campaign's run launcher, checkpoints, engine and methods (`campaign/`) unchanged and
+adds a supervisor that works in phases. It runs in a clone of its own, next to the OLA 2027 clone, never inside it.
+
+## What runs
+
+| Phase | What | Runs | CPU-hours |
+|---|---|---:|---:|
+| A | GBS and its eight ablations on the development set (3 ESA instances, synth-1..30), 1/2/4/8 h | 297 | 2,376 |
+| B | the eight CPU methods and GBS on the 300 test instances, 1/2/4/8 h | 2,700 | 21,600 |
+| C | the eight ablations on 90 test instances, 1/2/4/8 h | 720 | 5,760 |
+| D | seed 2 of GBS, NE-1 and NE-2 on the same 90, 1/2/4/8 h | 270 | 2,160 |
+| E | GBS on synth-1..30 up to 12/16/20 h | 30 | 360 |
+| F | seed 3 of GBS, NE-1 and NE-2 on the same 90, if time remains | 270 | 2,160 |
+| long | GBS on small-graph, medium-graph, large-graph, one core each, from the end of A | 3 | until the end |
+| GPU | Spacekangaroos' method on the 300 test instances, 1/2/4 h | 300 | 1,200 GPU-h |
+
+With 31 run cores (28 for the phases once the three long runs hold theirs) phases A to E need about 48 days (51 with
+F), the GPU 50 days. The default end is 15 January 2027, 23:59 server time (`THESIS300_END` in `thesis300/state/env.sh` changes it).
+The order is A, B, C, D, E, F; E also fills the time in which the test-set phases wait for the unlock.
+
+## Before starting (once)
+
+The OLA 2027 campaign must have ended (15 November, 23:59): this campaign needs the same cores.
+
+```bash
+cd ~
+git clone https://github.com/adrianymeri/SpOC3.git SpOC3-thesis300
+cd SpOC3-thesis300
+git checkout thesis/gbs-spiking
+python3 -m pip install --user lightgbm xgboost      # numpy and scipy are there already
+thesis300/install300.sh                             # about 15 minutes; add --no-gpu to leave the GPU out for now
+```
+
+`install300.sh` checks the machine, builds the two engines and tests them (the engine against `esa_eval.py`, the
+spiking decoder against a slow reference decoder), builds the 300 test instances and compares every file with
+`instances300.json`, computes the structure caches, runs every variant for a few seconds on a development instance,
+sets up cuda-torso exactly as the OLA campaign did, and installs the cron entries. It starts nothing.
+
+If step 4 reports that test instances do not match the manifest, do not go on: the Python on the server orders sets
+differently from the one that froze the manifest. Copy `data300.tar.xz` from the Mac instead
+(`tar xJf data300.tar.xz` in the clone) and run `thesis300/install300.sh` again; it accepts the files only if every
+SHA-256 matches.
+
+## Running
+
+```bash
+thesis300/start300.sh --resume      # starts phase A (and keeps it running across reboots)
+thesis300/status300.sh              # where the campaign is; --refresh re-aggregates first
+thesis300/snapshot300.sh            # one archive for the Mac: thesis300/snapshots/thesis300-YYYYmmdd-HHMM.tgz
+```
+
+Copy a snapshot into `SpOC3/thesis300-results/` on the Mac and tell Claude its path, as with the OLA snapshots. A
+plain snapshot holds the tables, the status and every run's log and anytime curve. `--level 4` adds the stored
+submissions of the 4-hour level (about 200 MB; one level per archive) and `--long` the current submissions of the
+three long runs; these are what the independent re-scoring needs.
+
+## The unlock: one deliberate step
+
+Phase A runs GBS and its ablations on the development set at the campaign's levels, on the campaign's machine. When
+it is complete (`status300.sh` says so; about three days), send a snapshot. Its numbers are compared with the OLA
+2027 results at the same levels. If the method needs a change, it is made now, on the development set, and phase A is
+repeated in a fresh clone.
+
+When the method is final:
+
+```bash
+git status            # clean, on the commit that will be frozen
+thesis300/unlock_test.sh
+```
+
+This writes `thesis300/state/TEST_UNLOCKED` with the commit, the manifest's hash and the versions of Python, numpy,
+scipy, LightGBM and XGBoost. Within seconds the supervisor starts phase B and the GPU runs. From here on **do not
+pull, edit or check out anything in this clone**: the supervisor compares the working tree with the frozen commit
+every five minutes and stops starting test-set runs if they differ (STATUS.txt then says "TEST SET PAUSED" and why;
+restoring the commit resumes them).
+
+## Stopping, resuming, a power cut
+
+`thesis300/stop300.sh` stops everything cleanly (every run writes a checkpoint first);
+`thesis300/start300.sh --resume` continues every run from where it stopped. After a reboot or a power cut the cron
+entries restart the supervisor, which restarts every run from its last checkpoint; a run loses at most the time since
+that checkpoint, and its budget counts only what is in the checkpoint. A run that crashes more than six times in an
+hour is parked for an hour and listed under ALERTS.
+
+## What to look at
+
+`thesis300/results/STATUS.txt` (the same text `status300.sh` prints): the phase and level, how many runs have reached
+each level, the test set's lock state, wins and mean ranks at the last complete level, the long runs against the ESA
+board, the number of level scores confirmed by the engine and by `esa_eval.py`, and ALERTS. "ALERTS: none" is the
+normal state. `thesis300/results/table_test.csv` is the sheet's data, one row per instance and level.
+
+## Files
+
+`config300.py` what runs (instances, variants, levels, phases); `supervisor300.py` the scheduler;
+`aggregate300.py` results, stored-submission checks, STATUS.txt; `generate300.py`, `instances300.json` the test set;
+`install300.sh`, `start300.sh`, `stop300.sh`, `status300.sh`, `restart300.sh`, `snapshot300.sh`, `unlock_test.sh`;
+`tests/smoke300.sh` every variant for seconds; `tests/test_campaign300.sh` a miniature campaign end to end (levels
+of seconds, development instances in the role of the test set).
