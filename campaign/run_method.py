@@ -45,6 +45,11 @@ def registry():
         reg[AQDNE.name] = AQDNE
     except ImportError:
         pass
+    try:
+        from methods.gbsnn import GBS
+        reg[GBS.name] = GBS
+    except ImportError:
+        pass
     return reg
 
 
