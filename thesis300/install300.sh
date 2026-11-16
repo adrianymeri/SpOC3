@@ -20,7 +20,7 @@ cores=$(lscpu -p=CORE,SOCKET 2>/dev/null | grep -v '^#' | sort -u | wc -l)
 free_gb=$(df -BG --output=avail "$REPO" | tail -1 | tr -dc '0-9')
 echo "  logical CPUs $nproc_all, physical cores $cores, RAM $(free -g | awk '/Mem:/{print $2}') GB, free disk ${free_gb} GB"
 [ "$cores" -ge 16 ] || warn "fewer than 16 physical cores: the plan of thesis300/README.md assumes 32"
-[ "${free_gb:-0}" -ge 60 ] || warn "less than 60 GB free: the campaign writes about 40 GB (checkpoints and stored submissions)"
+[ "${free_gb:-0}" -ge 75 ] || warn "less than 75 GB free: the campaign writes about 55 GB (checkpoints and stored submissions of 5,800 runs)"
 if pgrep -f "campaign/supervisor.py" >/dev/null 2>&1; then
   die "an OLA 2027 supervisor (campaign/supervisor.py) is still running on this machine: this campaign needs the same cores"
 fi
@@ -31,10 +31,9 @@ command -v cc >/dev/null || die "a C compiler is missing (sudo apt install build
 $PY -c 'import sys; assert sys.version_info >= (3, 9)' 2>/dev/null || die "python3 >= 3.9 needed"
 $PY -c 'import numpy' 2>/dev/null || die "numpy missing for $PY (pip install --user numpy)"
 $PY -c 'import scipy' 2>/dev/null || die "scipy missing for $PY (pip install --user scipy)"
-$PY -c 'import lightgbm' 2>/dev/null || die "lightgbm missing for $PY:  $PY -m pip install --user lightgbm"
-$PY -c 'import xgboost' 2>/dev/null || die "xgboost missing for $PY (the gbs-xgboost ablation):  $PY -m pip install --user xgboost"
+$PY -c 'import lightgbm' 2>/dev/null || die "lightgbm missing for $PY (the gbs-trees ablation):  $PY -m pip install --user lightgbm"
 command -v flock >/dev/null || die "flock missing (util-linux)"
-ok "python $($PY -c 'import sys; print(sys.version.split()[0])'), numpy $($PY -c 'import numpy; print(numpy.__version__)'), lightgbm $($PY -c 'import lightgbm; print(lightgbm.__version__)'), xgboost $($PY -c 'import xgboost; print(xgboost.__version__)')"
+ok "python $($PY -c 'import sys; print(sys.version.split()[0])'), numpy $($PY -c 'import numpy; print(numpy.__version__)'), lightgbm $($PY -c 'import lightgbm; print(lightgbm.__version__)')"
 
 echo "== 3. engines"
 make -s -C "$CAMP/engine" clean >/dev/null; make -s -C "$CAMP/engine" libtorso.so libgbs.so || die "engine build failed"
@@ -43,6 +42,8 @@ $PY "$CAMP/tests/test_engine.py" > "$DIR/state/test_engine.log" 2>&1 && ok "engi
   || die "engine test failed: see thesis300/state/test_engine.log"
 $PY "$CAMP/tests/test_gbs_decoder.py" > "$DIR/state/test_gbs_decoder.log" 2>&1 && ok "spiking decoder: exact degrees, caches, reference decoder (thesis300/state/test_gbs_decoder.log)" \
   || die "decoder test failed: see thesis300/state/test_gbs_decoder.log"
+$PY "$CAMP/tests/test_gbs_extract.py" > "$DIR/state/test_gbs_extract.log" 2>&1 && ok "torso extraction: tree, heads, extracted orderings, esa_eval; same seed, same run (thesis300/state/test_gbs_extract.log)" \
+  || die "extraction test failed: see thesis300/state/test_gbs_extract.log"
 
 echo "== 4. the 300 test instances"
 JOBS=$(( cores > 8 ? 8 : (cores > 1 ? cores - 1 : 1) ))

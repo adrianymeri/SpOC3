@@ -50,6 +50,12 @@ def registry():
         reg[GBS.name] = GBS
     except ImportError:
         pass
+    try:
+        from methods.readout import ANEX, AQDNEX
+        reg[ANEX.name] = ANEX
+        reg[AQDNEX.name] = AQDNEX
+    except ImportError:
+        pass
     return reg
 
 

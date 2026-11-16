@@ -435,8 +435,14 @@ def build(esa_seconds=ESA_SECONDS):
         write_csv(os.path.join(C.RESULTS, name), ["#", "instance", "family", "level_h"] + [C.LABEL[v] for v in variants], out)
 
     abl = [C.PROPOSED] + C.ABLATIONS
-    simple_table("table_dev.csv", C.DEV, abl, sorted(set(C.LEVELS_H + C.DEV_LONG_LEVELS_H)))
+    simple_table("table_dev.csv", C.DEV, abl + C.READOUT_CONTROLS, sorted(set(C.LEVELS_H + C.DEV_LONG_LEVELS_H)))
     simple_table("table_ablation.csv", C.SUBSET, abl, C.LEVELS_H)
+    # the readout control: the two strongest earlier methods without and with the thesis method's readout
+    ctl = [C.PROPOSED] + [v for x in C.READOUT_CONTROLS for v in (x[:-1], x) if v in C.VARIANT]
+    simple_table("table_readout.csv", C.SUBSET, ctl, C.LEVELS_H)
+    # every seed of the thesis method on the whole test set
+    allseeds = [C.PROPOSED] + [f"{C.PROPOSED}@{k}" for k in C.SEEDS_ALL if f"{C.PROPOSED}@{k}" in C.VARIANT]
+    simple_table("table_seeds_all.csv", C.TEST, allseeds, C.LEVELS_H)
     seeds = []
     for m in C.SEEDED:
         seeds += [m] + [v for v in C.SEED_VARIANTS if v.split("@")[0] == m]
@@ -526,9 +532,12 @@ def status_txt(runs, by, sup, B):
             out.append(line)
         out.append("")
 
+    ctl = [C.PROPOSED] + [v for x in C.READOUT_CONTROLS for v in (x[:-1], x) if v in C.VARIANT]
     block("DEVELOPMENT SET, GBS and its ablations", C.DEV, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
+    block("DEVELOPMENT SET, the readout control", C.DEV, [C.PROPOSED] + C.READOUT_CONTROLS, C.LEVELS_H)
     block("TEST SET, all methods", C.TEST, C.TABLE_METHODS, C.LEVELS_H, by_family=True)
     block("TEST SUBSET, GBS and its ablations", C.SUBSET, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
+    block("TEST SUBSET, the readout control", C.SUBSET, ctl, C.LEVELS_H)
 
     out.append("ESA INSTANCES, long runs of GBS: score, CPU-hours, virtual rank; the board's top entry")
     for inst, variant in C.LONG_RUNS:

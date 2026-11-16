@@ -4,25 +4,33 @@ GBS (the thesis method, `campaign/methods/gbsnn.py`) against the nine methods of
 instances, at equal computing time. What is measured and how it is judged is fixed in [`PROTOCOL.md`](PROTOCOL.md);
 the method is described in [`METHOD.md`](METHOD.md). This file is the operating manual for the server.
 
+`gbs` is the method's key in the code. Its first version had gradient-boosted trees in every neuron's potential; in
+the version that runs here they are an option (`gbdt`), off by default and tested as the ablation `gbs-trees`.
+
 The campaign reuses the OLA 2027 campaign's run launcher, checkpoints, engine and methods (`campaign/`) unchanged and
 adds a supervisor that works in phases. It runs in a clone of its own, next to the OLA 2027 clone, never inside it.
 
 ## What runs
 
-| Phase | What | Runs | CPU-hours |
-|---|---|---:|---:|
-| A | GBS and its eight ablations on the development set (3 ESA instances, synth-1..30), 1/2/4/8 h | 297 | 2,376 |
-| B | the eight CPU methods and GBS on the 300 test instances, 1/2/4/8 h | 2,700 | 21,600 |
-| C | the eight ablations on 90 test instances, 1/2/4/8 h | 720 | 5,760 |
-| D | seed 2 of GBS, NE-1 and NE-2 on the same 90, 1/2/4/8 h | 270 | 2,160 |
-| E | GBS on synth-1..30 up to 12/16/20 h | 30 | 360 |
-| F | seed 3 of GBS, NE-1 and NE-2 on the same 90, if time remains | 270 | 2,160 |
-| long | GBS on small-graph, medium-graph, large-graph, one core each, from the end of A | 3 | until the end |
-| GPU | Spacekangaroos' method on the 300 test instances, 1/2/4 h | 300 | 1,200 GPU-h |
+| Phase | What | Runs | Levels | CPU-hours |
+|---|---|---:|---|---:|
+| A | GBS, its eight ablations and the two readout controls on the development set (3 ESA instances, synth-1..30) | 363 | 1, 2 h | 726 |
+| B | the eight CPU methods and GBS on the 300 test instances | 2,700 | 1, 2, 4, 8 h | 21,600 |
+| C | the eight ablations on 90 test instances | 720 | 1, 2, 4 h | 2,880 |
+| R | NE-1 and NE-2 with GBS's readout on the same 90 | 180 | 1, 2, 4 h | 720 |
+| D | seed 2 of GBS, NE-1 and NE-2 on the same 90 | 270 | 1, 2, 4, 8 h | 2,160 |
+| G | seeds 2 to 5 of GBS on all 300 test instances | 1,200 | 1, 2 h | 2,220 |
+| E | GBS on synth-1..30 up to 20 h | 30 | 4 to 20 h | 540 |
+| F | seed 3 of GBS, NE-1 and NE-2 on the same 90, if time remains | 270 | 1, 2, 4, 8 h | 1,980 |
+| long | GBS on small-graph, medium-graph, large-graph, one core each, from the end of A | 3 | until the end | |
+| GPU | Spacekangaroos' method on the 300 test instances | 300 | 1, 2, 4 h | 1,200 GPU-h |
 
-With 31 run cores (28 for the phases once the three long runs hold theirs) phases A to E need about 48 days (51 with
-F), the GPU 50 days. The default end is 15 January 2027, 23:59 server time (`THESIS300_END` in `thesis300/state/env.sh` changes it).
-The order is A, B, C, D, E, F; E also fills the time in which the test-set phases wait for the unlock.
+With 31 run cores (28 for the phases once the three long runs hold theirs) phases A to E need about 46 days (49 with
+F), the GPU 50 days. The default end is 15 January 2027, 23:59 server time (`THESIS300_END` in
+`thesis300/state/env.sh` changes it). The order is A, B, C, R, D, G, E, F; E also fills the time in which the
+test-set phases wait for the unlock. The main table is complete at 1 hour about 4 days after the unlock, at 2 hours
+after 8, at 4 hours after 16 and at 8 hours after 32; the campaign can be stopped after any of these without losing
+the levels below.
 
 ## Before starting (once)
 
@@ -33,12 +41,13 @@ cd ~
 git clone https://github.com/adrianymeri/SpOC3.git SpOC3-thesis300
 cd SpOC3-thesis300
 git checkout thesis/gbs-spiking
-python3 -m pip install --user lightgbm xgboost      # numpy and scipy are there already
-thesis300/install300.sh                             # about 15 minutes; add --no-gpu to leave the GPU out for now
+python3 -m pip install --user lightgbm              # numpy and scipy are there already
+thesis300/install300.sh                             # about 20 minutes; add --no-gpu to leave the GPU out for now
 ```
 
 `install300.sh` checks the machine, builds the two engines and tests them (the engine against `esa_eval.py`, the
-spiking decoder against a slow reference decoder), builds the 300 test instances and compares every file with
+spiking decoder against a slow reference decoder, the torso extraction against a reference written in the test and
+against `esa_eval.py`, and that the same seed gives the same run), builds the 300 test instances and compares every file with
 `instances300.json`, computes the structure caches, runs every variant for a few seconds on a development instance,
 sets up cuda-torso exactly as the OLA campaign did, and installs the cron entries. It starts nothing.
 
@@ -62,10 +71,10 @@ three long runs; these are what the independent re-scoring needs.
 
 ## The unlock: one deliberate step
 
-Phase A runs GBS and its ablations on the development set at the campaign's levels, on the campaign's machine. When
-it is complete (`status300.sh` says so; about three days), send a snapshot. Its numbers are compared with the OLA
-2027 results at the same levels. If the method needs a change, it is made now, on the development set, and phase A is
-repeated in a fresh clone.
+Phase A runs GBS, its ablations and the readout controls on the development set at 1 and 2 hours, on the campaign's
+machine. When it is complete (`status300.sh` says so; about a day), send a snapshot. Its numbers are compared with
+the OLA 2027 results at the same budgets. If the method needs a change, it is made now, on the development set, and
+phase A is repeated in a fresh clone.
 
 When the method is final:
 
@@ -98,7 +107,9 @@ normal state. `thesis300/results/table_test.csv` is the sheet's data, one row pe
 ## Files
 
 `config300.py` what runs (instances, variants, levels, phases); `supervisor300.py` the scheduler;
-`aggregate300.py` results, stored-submission checks, STATUS.txt; `generate300.py`, `instances300.json` the test set;
-`install300.sh`, `start300.sh`, `stop300.sh`, `status300.sh`, `restart300.sh`, `snapshot300.sh`, `unlock_test.sh`;
-`tests/smoke300.sh` every variant for seconds; `tests/test_campaign300.sh` a miniature campaign end to end (levels
-of seconds, development instances in the role of the test set).
+`aggregate300.py` results, stored-submission checks, STATUS.txt; `extract_control.py` the stored submissions of every
+method read by torso extraction (run it after a level of phase B is complete: `python3 thesis300/extract_control.py`,
+then `thesis300/snapshot300.sh`); `generate300.py`, `instances300.json` the test set; `install300.sh`, `start300.sh`,
+`stop300.sh`, `status300.sh`, `restart300.sh`, `snapshot300.sh`, `unlock_test.sh`; `tests/smoke300.sh` every variant
+for seconds; `tests/test_campaign300.sh` a miniature campaign end to end (levels of seconds, development instances
+in the role of the test set).

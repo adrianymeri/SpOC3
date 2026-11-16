@@ -1,6 +1,7 @@
 /*
- * gbs_engine.c -- the event-driven spiking decoder of the GBS method
- * (gradient-boosted spiking elimination network, methods/gbsnn.py).
+ * gbs_engine.c -- the event-driven spiking decoder and the torso readout
+ * of the GBS method (a spiking elimination network read by torso
+ * extraction, methods/gbsnn.py). The readout is at the end of the file.
  *
  * The file includes torso_engine.c, so the graph, the elimination state and
  * the step degrees are the campaign engine's own code, unchanged; this
@@ -11,8 +12,8 @@
  *
  *     u_v = bias_v + sum_k lw_k x_vk + sum_trees leaf_tree(x_v)
  *
- * where x_v are the neuron's dendritic inputs (below) and the trees are
- * gradient-boosted regression trees of fixed depth. The neuron with the
+ * where x_v are the neuron's dendritic inputs (below) and the trees, an
+ * option that is off by default, are boosted regression trees of fixed depth. The neuron with the
  * highest potential among those whose current degree is <= MAX_TW fires: its
  * vertex is eliminated (the neuron is silent from then on), its spike reaches
  * its current neighbours, and those neighbours become pairwise connected
@@ -390,7 +391,8 @@ static inline int cur_degree_out(const S *s, int v, const uint64_t *nb, int *out
  * returns the first step whose degree exceeds MAX_TW, or -1. xfire (n * NF
  * floats, or NULL) receives the inputs of each neuron at the moment it fires.
  * fill0: te_gbs_fill0's output (or NULL: every neuron starts as not simplicial).
- * forced (or NULL): an ordering to replay instead of letting the potentials
+ * forced (or NULL): an ordering to replay (entries < 0: that step is free, so a
+ * forced prefix followed by -1 fixes a head and lets the network order the rest) instead of letting the potentials
  * decide; with xfire it gives the inputs each vertex of that ordering had
  * when it was eliminated. */
 int te_gbs_decode(const G *g, const float *stat, int NS, const float *lw,
@@ -471,7 +473,7 @@ int te_gbs_decode(const G *g, const float *stat, int NS, const float *lw,
             Z_stats[1]++;
         }
         int u;
-        if (forced) {
+        if (forced && forced[i] >= 0) {                  /* forced step; a negative entry leaves the choice free */
             u = forced[i];
             mh_remove(&q, u);
         } else if (q.size > 0) {
@@ -529,3 +531,173 @@ int te_gbs_decode(const G *g, const float *stat, int NS, const float *lw,
     }
     return first;
 }
+
+/* ============================================================ torso extraction
+ *
+ * An elimination ordering is a tree decomposition: the elimination tree E (the
+ * parent of v is the first of v's neighbours at its elimination to be
+ * eliminated after it) with bags B_v = {v} + those neighbours, |B_v| - 1 = the
+ * step degree of v. Take any connected subtree T' of E whose nodes all have
+ * step degree <= w, with top node r (the one eliminated last), and let
+ * X = T' + A, A = the neighbours of r at its elimination. X is the union of
+ * the bags of T', every component of G - X hangs on one bag of T', so the
+ * torso of X is a subgraph of the filled graph on X and has width <= w: the
+ * ordering [V - X][T'][A], each part in the ordering's own order, reaches
+ * width w with a head of n - |X| vertices. The score reads an ordering only at
+ * its end (the head is a prefix); the decomposition holds a torso for width w
+ * wherever its tree has a connected part of small bags. te_gbs_torsos finds,
+ * for every width at once, the largest such part (union-find over the tree's
+ * edges in order of width) and returns the orderings that beat given head
+ * sizes. The caller evaluates them with the engine like any other ordering.
+ */
+static int X_n = 0;
+static int32_t *X_pos, *X_dv, *X_par, *X_anc, *X_uf, *X_sz, *X_top, *X_nnext, *X_enext, *X_stack;
+static uint8_t *X_mark;
+static int32_t X_nhead[MAX_TW + 2], X_ehead[MAX_TW + 2];
+static int32_t X_bsize[MAX_TW + 1], X_btop[MAX_TW + 1], X_bwat[MAX_TW + 1];
+
+static void x_scratch(int n) {
+    if (X_n >= n) return;
+    free(X_pos); free(X_dv); free(X_par); free(X_anc); free(X_uf); free(X_sz); free(X_top);
+    free(X_nnext); free(X_enext); free(X_stack); free(X_mark);
+    X_pos = xmalloc(sizeof(int32_t) * n); X_dv = xmalloc(sizeof(int32_t) * n);
+    X_par = xmalloc(sizeof(int32_t) * n); X_anc = xmalloc(sizeof(int32_t) * n);
+    X_uf = xmalloc(sizeof(int32_t) * n); X_sz = xmalloc(sizeof(int32_t) * n);
+    X_top = xmalloc(sizeof(int32_t) * n); X_nnext = xmalloc(sizeof(int32_t) * n);
+    X_enext = xmalloc(sizeof(int32_t) * n); X_stack = xmalloc(sizeof(int32_t) * n);
+    X_mark = xmalloc(n);
+    X_n = n;
+}
+
+/* The elimination tree of an ordering (Liu's algorithm on the original graph, with path compression). */
+void te_gbs_etree(const G *g, const int32_t *perm, int32_t *parent) {
+    const int n = g->n;
+    x_scratch(n);
+    for (int i = 0; i < n; i++) { X_pos[perm[i]] = i; parent[i] = -1; X_anc[i] = -1; }
+    for (int i = 0; i < n; i++) {
+        const int v = perm[i];
+        for (int k = g->off[v]; k < g->off[v + 1]; k++) {
+            int r = g->nbr[k];
+            if (X_pos[r] >= i) continue;
+            while (X_anc[r] != -1 && X_anc[r] != v) { int nx = X_anc[r]; X_anc[r] = v; r = nx; }
+            if (X_anc[r] == -1) { X_anc[r] = v; parent[r] = v; }
+        }
+    }
+}
+
+static inline int x_find(int x) {
+    while (X_uf[x] != x) { X_uf[x] = X_uf[X_uf[x]]; x = X_uf[x]; }
+    return x;
+}
+
+/* The ordering [V - X][T'][A] for the subtree with top node r at width w0; returns n - |X|. */
+static int x_build(const G *g, const int32_t *perm, int r, int w0, int32_t *out) {
+    const int n = g->n;
+    memset(X_mark, 0, n);
+    X_mark[r] = 1;                                         /* 1 = T', 2 = A */
+    for (int i = X_pos[r] - 1; i >= 0; i--) {              /* descendants come earlier */
+        const int v = perm[i];
+        if (X_dv[v] <= w0 && X_par[v] >= 0 && X_mark[X_par[v]] == 1) X_mark[v] = 1;
+    }
+    /* A: reached from r through vertices eliminated before r */
+    int sp = 0;
+    const int pr = X_pos[r];
+    memset(X_anc, 0, sizeof(int32_t) * n);                 /* visited flags */
+    X_anc[r] = 1; X_stack[sp++] = r;
+    while (sp) {
+        const int x = X_stack[--sp];
+        for (int k = g->off[x]; k < g->off[x + 1]; k++) {
+            const int u = g->nbr[k];
+            if (X_anc[u]) continue;
+            X_anc[u] = 1;
+            if (X_pos[u] > pr) X_mark[u] = 2;
+            else X_stack[sp++] = u;
+        }
+    }
+    int k = 0;
+    for (int i = 0; i < n; i++) if (!X_mark[perm[i]]) out[k++] = perm[i];
+    const int head = k;
+    for (int i = 0; i < n; i++) if (X_mark[perm[i]] == 1) out[k++] = perm[i];
+    for (int i = 0; i < n; i++) if (X_mark[perm[i]] == 2) out[k++] = perm[i];
+    return head;
+}
+
+/* perm, deg: an ordering and its step degrees (none above MAX_TW). best_t: head sizes to beat, per width
+ * 0..MAX_TW (or NULL: none). tstar (MAX_TW + 1, or NULL) receives the smallest head the ordering's
+ * decomposition holds for every width. Up to kmax orderings that beat best_t at some width are written to
+ * out_perms (kmax * n), those with the largest summed improvement first, with the width from which each
+ * holds (out_w) and its head size (out_t). Returns their number. */
+int te_gbs_torsos(const G *g, const int32_t *perm, const int32_t *deg, const int32_t *best_t, int kmax,
+                  int32_t *out_perms, int32_t *out_w, int32_t *out_t, int32_t *tstar) {
+    const int n = g->n;
+    x_scratch(n);
+    te_gbs_etree(g, perm, X_par);
+    for (int w = 0; w <= MAX_TW + 1; w++) { X_nhead[w] = -1; X_ehead[w] = -1; }
+    for (int i = n - 1; i >= 0; i--) {                     /* buckets in ordering order */
+        const int v = perm[i];
+        int d = deg[i];
+        if (d > MAX_TW) d = MAX_TW + 1;
+        X_dv[v] = d;
+    }
+    for (int i = n - 1; i >= 0; i--) {
+        const int v = perm[i], d = X_dv[v];
+        X_nnext[v] = X_nhead[d]; X_nhead[d] = v;
+        const int p = X_par[v];
+        if (p >= 0) {
+            const int e = d > X_dv[p] ? d : X_dv[p];
+            X_enext[v] = X_ehead[e]; X_ehead[e] = v;
+        }
+    }
+    int best = 0, btop = -1, bwat = -1;
+    for (int w = 0; w <= MAX_TW; w++) {
+        for (int v = X_nhead[w]; v >= 0; v = X_nnext[v]) {
+            X_uf[v] = v; X_sz[v] = 1; X_top[v] = v;
+            if (1 + w > best) { best = 1 + w; btop = v; bwat = w; }
+        }
+        for (int c = X_ehead[w]; c >= 0; c = X_enext[c]) {
+            int a = x_find(c), b = x_find(X_par[c]);
+            if (a == b) continue;
+            if (X_sz[a] > X_sz[b]) { int t = a; a = b; b = t; }
+            X_uf[a] = b;
+            X_sz[b] += X_sz[a];
+            if (X_pos[X_top[a]] > X_pos[X_top[b]]) X_top[b] = X_top[a];
+            const int val = X_sz[b] + X_dv[X_top[b]];
+            if (val > best) { best = val; btop = X_top[b]; bwat = w; }
+        }
+        X_bsize[w] = best; X_btop[w] = btop; X_bwat[w] = bwat;
+        if (tstar) tstar[w] = best > 0 ? n - best : n;
+    }
+    if (!best_t || kmax <= 0) return 0;
+    /* distinct subtrees that beat best_t somewhere, by summed improvement; a head that holds for a
+     * width holds for every larger one, so the sizes to beat are the running minimum of best_t */
+    int cnt = 0;
+    int32_t cw[MAX_TW + 1], cg[MAX_TW + 1];
+    int run = n;
+    for (int w = 0; w <= MAX_TW; ) {
+        int w2 = w;
+        int64_t gain = 0;
+        while (w2 <= MAX_TW && X_btop[w2] == X_btop[w] && X_bwat[w2] == X_bwat[w]) {
+            const int t = n - X_bsize[w2];
+            if (best_t[w2] < run) run = best_t[w2];
+            if (X_bsize[w2] > 0 && t < run) gain += run - t;
+            w2++;
+        }
+        if (gain > 0) { cw[cnt] = w; cg[cnt] = gain > 2000000000 ? 2000000000 : (int32_t)gain; cnt++; }
+        w = w2;
+    }
+    int k = 0;
+    while (k < kmax && k < cnt) {                          /* selection by gain */
+        int bi = -1;
+        for (int j = 0; j < cnt; j++) if (cg[j] > 0 && (bi < 0 || cg[j] > cg[bi])) bi = j;
+        if (bi < 0) break;
+        const int w = cw[bi];
+        cg[bi] = 0;
+        out_t[k] = x_build(g, perm, X_btop[w], X_bwat[w], out_perms + (size_t)k * n);
+        out_w[k] = X_bwat[w];
+        k++;
+    }
+    return k;
+}
+
+/* The archive's best head size for every width 0..MAX_TW (n where it holds none). */
+void te_gbs_arch_best(const A *a, int32_t *out) { memcpy(out, a->best_t, sizeof(int32_t) * (MAX_TW + 1)); }

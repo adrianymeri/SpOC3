@@ -1,71 +1,81 @@
 """
-gbsnn.py -- GBS: a gradient-boosted spiking elimination network.
+gbsnn.py -- GBS: a spiking elimination network read by torso extraction.
+
+(`gbs` is the method's key. Its first version had gradient-boosted trees in
+every neuron's potential; they are now the option `gbdt`, off by default.)
 
 The network (engine/gbs_engine.c). One neuron per vertex. A neuron's membrane
-potential is a function of its dendritic inputs: static ones (degree, core
-number, twin-class size, clique size, eight spectral coordinates), live ones
-(current degree, its excess over the target width, share of neighbours
-eliminated, fill gained, the times of the first and of the last spike it
-received, share of its twin class alive, clique quota deficit, a bound on the
-fill its own elimination would create, and the share of its neighbours outside
-the clique left by the last spike) and two global signals (progress, target
-width). The potential is a linear term plus, where they have been learned,
-boosted regression trees, plus the neuron's threshold offset. The neuron with
-the highest potential fires; its vertex is eliminated, its neighbours receive
-the spike and become pairwise connected (the fill-in). The decoder is
-event-driven and exact: only neurons that received a spike are updated, a
-tree is re-evaluated only when one of its inputs crosses one of its
-thresholds, and the next neuron to fire is read from a priority queue.
+potential is its threshold offset plus a linear function of its dendritic
+inputs: static ones (degree, core number, twin-class size, clique size, eight
+spectral coordinates) and live ones (current degree, its excess over the
+target width, share of neighbours eliminated, fill gained, the times of the
+first and of the last spike it received, share of its twin class alive, clique
+quota deficit, a bound on the fill its own elimination would create, and the
+share of its neighbours outside the clique left by the last spike). The neuron
+with the highest potential fires; its vertex is eliminated, its neighbours
+receive the spike and become pairwise connected (the fill-in). The decoder is
+event-driven and exact. Min-degree and min-fill are two points of the weight
+space.
 
-Learning. Four mechanisms work on the same network and the same archive, and a
-bandit gives each the CPU time it earns (the hypervolume it gained per CPU
-second over about its last minute of work; each keeps a small floor):
+The readout (torso extraction, te_gbs_torsos). An ordering is a tree
+decomposition; every connected part of its elimination tree whose bags are
+small is a torso, wherever in the ordering it lies, and the score reads only
+the one at the ordering's end. Every ordering any arm evaluates is read for
+all widths at once, and each torso that beats the archive is written out as
+an ordering, evaluated exactly and banked.
 
-  lin    Weight perturbation. A separable CMA-ES tunes the synaptic weights of
-         the linear network (22 numbers). A candidate is decoded at four
-         target widths (the archive's endpoint always, three interior widths
-         stratified) and earns, per target w, strip_w * (n - t_w): the
-         hypervolume of the strip the score keeps (NE-1's fitness). At the
-         endpoint a rollout that keeps the width earns up to one more unit for
-         having fewer steps at the top widths, the direction in which the next
-         smaller width lies. BIPOP-style restarts.
+Learning. The arms work on the same archive, and a bandit gives each a share
+of the work proportional to the hypervolume it gained per unit of work
+(rollouts and exact evaluations, not seconds: the same seed gives the same
+run), with a floor:
 
-  tree   Gradient boosting of the potential. The same evolution strategy on a
-         network that grows regression trees: every rollout reports the inputs
-         each neuron had when it fired; rows are labelled with the rollout's
-         centred rank among its generation; a tree fitted to that table
-         (LightGBM by default) is added with the step a line search finds on
-         the true objective, and its leaves join the search space.
+  lin    Weight perturbation. A separable CMA-ES tunes the 22 synaptic
+         weights. The linear network cannot see the target width (it shifts
+         every potential equally), so a candidate is decoded once, and its
+         fitness is the hypervolume its own front, read by the extraction,
+         earns on the strips the archive selects; at the endpoint a rollout
+         that keeps the width earns up to one more unit for having fewer
+         steps at the top widths. The first run starts at the better of
+         min-degree and min-fill; BIPOP-style restarts alternate between the
+         incumbent's neighbourhood and the two classical rules. Networks are
+         kept at the scale of unit weights (the firing order is invariant to
+         a positive factor).
 
-  np     Intrinsic plasticity by node perturbation, one target width at a
-         time, on the best network found so far for that width (its
-         specialist). Every neuron's threshold is perturbed with independent
-         noise (mirrored pairs); the rollouts are ranked by their outcome.
-         From the same rollouts: (a) a regression tree fitted to rank x noise
-         over the firing states -- a functional gradient of the outcome with
-         respect to the potential -- is added with a line-searched step, and
-         (b) the rank-weighted noise itself is a step on the thresholds. The
-         better of the candidates is kept if it beats the specialist.
+  np     Intrinsic plasticity by node perturbation, one width at a time, on
+         the best network found so far for that width (its specialist). Every
+         neuron's threshold is perturbed with independent noise (mirrored
+         pairs); the rollouts are ranked by the head they reach; the
+         rank-weighted noise is a step on the thresholds. An improved
+         specialist is read at every other width and replaces the specialists
+         it beats there.
+
+  grow   Set-space moves on one width's head: a vertex is taken out of the
+         head, the network orders the rest, the move is kept if no step of
+         the rest exceeds the width.
 
   ls     Polishing (support). The archive's elite orderings are improved by
          the engine's targeted local searches (the ones EA-1 and EA-2 use).
 
-Every rollout of every arm is banked in the shared archive and the submission
-is the archive's exact best 20 points, as for every other method. Start: the
-min-degree network (potential = -current degree) and the same structure-aware
-starting portfolio as EA-1, EA-2, NE-1 and NE-2.
+  tree   Optional (gbdt=True). The same evolution strategy on a network that
+         grows regression trees fitted to reward-weighted firing states
+         (LightGBM by default), decoded at four targets because trees can
+         split on the target; and a tree step in the plasticity arm that fits
+         rank x noise over the firing states (a functional gradient).
 
-Ablations (params): gbdt=False removes the tree arm and the tree step of the
-plasticity arm; plastic=False removes the plasticity arm; polish=False the
-local searches; mask=[...] hides dendritic inputs (their weights stay 0 and no
-tree may split on them); learner="random" replaces the boosting learner's
-split search by random splits; learner="xgboost" uses XGBoost.
+The submission is the archive's exact best 20 points, as for every other
+method. Start: the same structure-aware starting portfolio as EA-1, EA-2, NE-1
+and NE-2.
+
+Ablations (params): extract=False reads orderings at their end only;
+plastic=False removes the plasticity arm; grow=False the growth arm;
+polish=False the local searches; share=False the sharing of specialists;
+gbdt=True adds the trees; mask=[...] hides dendritic inputs;
+learner="xgboost" or "random" changes the tree learner.
 """
 
 from __future__ import annotations
 
 import math
-import time
 
 import numpy as np
 
@@ -306,6 +316,24 @@ def centred_ranks(v):
     return ranks / max(1, len(v) - 1) - 0.5
 
 
+def min_fill_policy(ns, depth=3):
+    """Potential = -(bound on the fill the neuron's firing would create), ties to the fewest live
+    synapses: the classical min-fill rule as a point of the network's weight space."""
+    p = ge.Policy(ns, depth)
+    p.lw[ns + ge.LIVE_NAMES.index("fill bound")] = -1.0
+    p.lw[ns + ge.LIVE_NAMES.index("degree")] = -0.05
+    return p
+
+
+def unit_scale(vec, nl):
+    """The same network with its largest synaptic weight at 1. The firing order depends only on the
+    order of the potentials, so a network is defined up to a positive factor; an evolution strategy
+    drifts along that direction, and the thresholds' noise is measured against the weights."""
+    vec = np.asarray(vec, dtype=np.float64)
+    c = float(np.abs(vec[:nl]).max())
+    return vec / c if c > 0 else vec
+
+
 class Search:
     """One evolution strategy over one network (linear, or linear + boosted trees)."""
 
@@ -325,11 +353,30 @@ class Search:
         self.run_best_theta = None
         self.best_fit = math.inf
         self.gen = self.restarts = self.stall = self.n_global = 0
+        self.first = 0                                   # the classical rule the first run started from
         self.spent = {"local": 0, "global": 0}
         self.boosts = self.trees_added = self.trees_stepped = self.pruned = 0
         self.cpu_boost = 0.0
         self.cpu_es = 0.0
         self.rows_X, self.rows_y, self.n_rows = [], [], 0
+
+    def classical(self, k):
+        """The two classical greedy rules as networks: 0 min-degree, 1 min-fill."""
+        o = self.o
+        return ge.min_degree_policy(o.ns, o.p["depth"]) if k % 2 == 0 else min_fill_policy(o.ns, o.p["depth"])
+
+    def start(self):
+        """Begin at the better of the two classical rules (a new run only; not on a restore)."""
+        o = self.o
+        targets, strip = o.targets()
+        if not targets:
+            return
+        fits = [self.fitness(self.classical(k), targets, strip) for k in (0, 1)]
+        self.first = int(np.argmin(fits))
+        self.struct = self.classical(self.first)
+        self.es = SepCMAES(self.struct.dim, o.p["sigma0"], o.g, mean=self.struct.get_vector(), lam=self.lam)
+        self.best_struct = self.struct.state()
+        self.best_theta = self.struct.get_vector()
 
     # ------------------------------------------------------------------ helpers
     def pol(self, vec):
@@ -344,8 +391,13 @@ class Search:
             pol.lw[self.o.mask_idx] = 0.0
         return pol
 
+    def my_targets(self, targets):
+        """The linear network is blind to the target width (a shift of every potential), so it is
+        decoded once, at the endpoint; a network with trees is decoded at every target."""
+        return targets if self.gbdt else targets[:1]
+
     def fitness(self, pol, targets, strip):
-        return -sum(self.o.value(pol, w, strip, endpoint=(j == 0)) for j, w in enumerate(targets)) / (self.o.n ** 2)
+        return -self.o.front_value(pol, self.my_targets(targets), strip)[0] / (self.o.n ** 2)
 
     # ---------------------------------------------------------------- one step
     def step(self):
@@ -353,27 +405,36 @@ class Search:
         o, p = self.o, self.o.p
         if (self.gbdt and self.n_rows >= p["min_rows"]
                 and self.cpu_boost <= p["boost_share"] * (self.cpu_boost + self.cpu_es)):
-            t0 = time.process_time()
+            t0 = o.work
             self.boost()
-            self.cpu_boost += time.process_time() - t0
+            self.cpu_boost += o.work - t0
             return
-        t0 = time.process_time()
+        t0 = o.work
         targets, strip = o.targets()
         if not targets:
             return
         pop = self.es.ask()
+        targets = self.my_targets(targets)
         vals = np.zeros((len(pop), len(targets)))
+        fits = np.zeros(len(pop))
         take = min(p["rows_per_rollout"], o.n)
         picked = []
+
+        def keep_rows(i):
+            def f(j):
+                rows = o.g.choice(o.n, size=take, replace=False)
+                picked.append((i, j, o.xbuf[rows].copy()))
+            return f
+
         for i, th in enumerate(pop):
-            pol = self.pol(th)
-            for j, w in enumerate(targets):
-                vals[i, j] = o.value(pol, w, strip, record=self.gbdt, endpoint=(j == 0))
-                if self.gbdt:
-                    rows = o.g.choice(o.n, size=take, replace=False)
-                    picked.append((i, j, o.xbuf[rows].copy()))
-        fits = -vals.sum(1) / (o.n * o.n)
+            total, per = o.front_value(self.pol(th), targets, strip, keep_rows(i) if self.gbdt else None)
+            vals[i] = per
+            fits[i] = -total / (o.n * o.n)
         self.es.tell(fits)
+        c = float(np.abs(self.es.mean[: o.nl]).max())
+        if c > 4.0 or 0.0 < c < 0.25:                    # the same search, at the scale of unit weights
+            self.es.mean = self.es.mean / c
+            self.es.sigma = float(self.es.sigma / c)
         if self.gbdt:
             util = np.stack([centred_ranks(vals[:, j]) for j in range(len(targets))], 1)
             for i, j, X in picked:
@@ -391,7 +452,7 @@ class Search:
         limit = max(20, math.ceil(p["stall_generations"] * self.lam0 / self.lam))
         if self.stall >= limit or self.es.sigma < 1e-4:
             self.restart()
-        self.cpu_es += time.process_time() - t0
+        self.cpu_es += o.work - t0
 
     def add_rows(self, X, label):
         self.rows_X.append(X)
@@ -405,8 +466,9 @@ class Search:
 
     def restart(self):
         """BIPOP-style restarts (as NE-1): the regime that has used fewer evaluations runs next.
-        Local: around the incumbent, default population, sigma0 * 10^(-2U). Global: from the
-        min-degree network without trees, sigma0, population doubled each time."""
+        Local: around the incumbent, default population, sigma0 * 10^(-2U). Global: from one of the
+        two classical rules (min-degree and min-fill in turn, beginning with the one the first run
+        did not start from), without trees, sigma0, population doubled each time."""
         o, p = self.o, self.o.p
         if self.run_best_theta is not None:
             targets, strip = o.targets()
@@ -420,12 +482,12 @@ class Search:
             self.lam_mult = 1
             self.struct = ge.Policy.from_state(self.best_struct)
             sigma = p["sigma0"] * 10.0 ** (-2.0 * o.g.random())
-            mean = self.best_theta.copy()
+            mean = unit_scale(self.best_theta, o.nl)
         else:
             self.regime = "global"
             self.n_global += 1
             self.lam_mult = 2 ** min(self.n_global, p["max_doublings"])
-            self.struct = ge.min_degree_policy(o.ns, p["depth"])
+            self.struct = self.classical(self.first + self.n_global)
             sigma = p["sigma0"]
             mean = self.struct.get_vector() + o.g.normal(0.0, p["sigma0"], self.struct.dim)
         self.lam0 = 4 + int(3 * math.log(self.struct.dim))
@@ -453,6 +515,7 @@ class Search:
         if not targets:
             return
         nleaf = 1 << p["depth"]
+        o.work += len(y) / o.n                      # a fit, in rollouts' worth of rows
         tree = o.fit_tree(X, y, max(50, len(y) // 200))
         if tree is None:
             return
@@ -515,7 +578,7 @@ class Search:
     def get_state(self):
         return {"es": self.es.get_state(), "struct": self.struct.state(), "best_struct": self.best_struct,
                 "best_theta": self.best_theta, "run_best_theta": self.run_best_theta, "best_fit": self.best_fit,
-                "gen": self.gen, "restarts": self.restarts, "stall": self.stall, "lam": self.lam,
+                "gen": self.gen, "restarts": self.restarts, "stall": self.stall, "lam": self.lam, "first": self.first,
                 "lam0": self.lam0, "lam_mult": self.lam_mult, "regime": self.regime, "n_global": self.n_global,
                 "spent": dict(self.spent), "boosts": self.boosts, "trees_added": self.trees_added,
                 "trees_stepped": self.trees_stepped, "pruned": self.pruned, "cpu_boost": self.cpu_boost,
@@ -538,6 +601,7 @@ class Search:
                   "pruned", "cpu_boost", "cpu_es"):
             setattr(self, k, d[k])
         self.spent = dict(d["spent"])
+        self.first = int(d.get("first", 0))
         self.rows_X = [] if d["rows_X"] is None else [np.asarray(d["rows_X"], dtype=np.float32)]
         self.rows_y = [] if d["rows_y"] is None else [np.asarray(d["rows_y"], dtype=np.float32)]
         self.n_rows = sum(len(x) for x in self.rows_X)
@@ -547,11 +611,13 @@ class GBS(Method):
     name = "gbs"
     defaults = {"sigma0": 0.3, "targets": 4, "n_spectral": 8, "depth": 3, "max_trees": 24,
                 "stall_generations": 150, "max_doublings": 4,
-                "gbdt": True, "learner": "lightgbm", "boost_share": 0.15, "line_search": [0.5, 2.0, 8.0],
+                "gbdt": False, "learner": "lightgbm", "boost_share": 0.15, "line_search": [0.5, 2.0, 8.0],
                 "rows_per_rollout": 160, "min_rows": 40000, "feature_fraction": 0.8,
                 "polish": True, "ls_iters": 400, "ls_window": 24, "p_endpoint": 0.4,
                 "plastic": True, "np_batch": 24, "np_sigma": 0.1, "np_trees": 6, "np_p_endpoint": 0.2,
-                "endpoint_shaping": True, "min_share": 0.05, "credit_window": 60.0, "mask": []}
+                "grow": True, "grow_tries": 48,
+                "extract": True, "extract_max": 4, "share": True,
+                "endpoint_shaping": True, "min_share": 0.05, "lin_share": 0.3, "credit_window": 4000.0, "mask": []}
 
     # ------------------------------------------------------------------ setup
     def _setup(self):
@@ -579,7 +645,9 @@ class GBS(Method):
                 raise ValueError(f"unknown input {name!r}; known: spectral, {', '.join(ge.LIVE_NAMES)}")
         self.mask_idx = np.array(sorted(set(idx)), dtype=np.int64)
         self.arms = ["lin"] + (["tree"] if self.p["gbdt"] else []) + (["ls"] if self.p["polish"] else []) \
-            + (["np"] if self.p["plastic"] else [])
+            + (["np"] if self.p["plastic"] else []) + (["grow"] if self.p["grow"] else [])
+        self._nbrs = None                      # original neighbour lists, built when the growth arm first runs
+        self.pol_minfill = min_fill_policy(self.ns, self.p["depth"])
 
     def fit_tree(self, X, y, min_leaf):
         """One regression tree from the configured learner; leaves centred and scaled to max |leaf| = 1."""
@@ -622,31 +690,89 @@ class GBS(Method):
         """How much of a rollout sits at the top two widths: 2 per step at width w, 1 per step at w-1."""
         return int(np.maximum(deg.astype(np.int64) - (int(w) - 2), 0).sum())
 
-    def value(self, pol, w, strip, record=False, endpoint=False, bias=None):
-        """Hypervolume the rollout earns on target w's strip (larger is better). At the endpoint a
-        rollout that keeps the width also earns up to one unit for having fewer steps at the top
-        widths: the direction in which the next smaller width lies."""
-        perm, deg, bad = self.dec.decode(pol, int(w), bias, self.xbuf if record else None)
+    def front_value(self, pol, targets, strip, record=None):
+        """Hypervolume a network earns on the selected strips (larger is better), and its value per
+        target. Each of its rollouts (one per target; targets[0] is the endpoint) is read at every
+        selected width -- by torso extraction anywhere in its decomposition, without it at its end --
+        and the smallest head counts. The endpoint rollout also earns the endpoint shaping."""
+        n = self.n
+        ws = sorted(strip)
+        wsa = np.asarray(ws, dtype=np.int64)
+        tb = np.full(len(ws), n, dtype=np.int64)
+        per, bonus = [], 0.0
+        for j, w in enumerate(targets):
+            perm, deg, bad = self.dec.decode(pol, int(w), None, self.xbuf if record is not None else None)
+            self.work += 1
+            tstar = self.bank_x(perm, deg)
+            if record is not None:
+                record(j)
+            sw, st = self.eng.staircase(deg)
+            tsuf = np.array([staircase_t_at(sw, st, x, n) for x in ws], dtype=np.int64)
+            tj = tsuf if tstar is None else np.minimum(tsuf, tstar[wsa])
+            tb = np.minimum(tb, tj)
+            k = ws.index(w) if w in strip else None
+            tw = int(tj[k]) if k is not None else staircase_t_at(sw, st, w, n)
+            s_w = strip.get(w, 1)
+            v = s_w * (n - tw)
+            if j == 0 and self.p["endpoint_shaping"]:
+                b = s_w * (1.0 - min(self.critical(deg, w), 2 * n) / (2.0 * n + 1.0))
+                v += b
+                bonus = b
+            per.append(v)
+            if self.p["plastic"] or self.p["grow"]:
+                if len(targets) == 1:                    # a blind network: its one rollout counts for every width
+                    for kk, x in enumerate(ws):
+                        self.note_specialist(pol, x, int(tj[kk]), deg)
+                else:
+                    self.note_specialist(pol, w, tw, deg)
+        total = float(sum(strip[x] * (n - int(tb[kk])) for kk, x in enumerate(ws))) + bonus
+        return total, per
+
+    # ------------------------------------------------------------ the readout
+    def bank_x(self, perm, deg):
+        """Bank an ordering and read its tree decomposition (torso extraction, engine/gbs_engine.c):
+        every torso the decomposition holds that beats the archive is written out as an ordering,
+        evaluated exactly and banked. Returns the smallest head per width the decomposition holds
+        (None without extraction)."""
         self.bank_deg(perm, deg)
+        if not self.p["extract"]:
+            return None
+        cands, tstar = self.dec.torsos(perm, deg, self.dec.arch_best(self.ctx.arch), self.p["extract_max"])
+        for q, w, t in cands:
+            imp = self.bank(q)[0]
+            self.work += 1
+            self.extractions += 1
+            if imp:
+                self.extract_gains += 1
+        return tstar
+
+    def roll(self, pol, w, bias=None, record=False, head=None):
+        """One rollout at target w, banked with its extracted torsos. Returns the head size it reaches
+        at width w (anywhere in its decomposition), its step degrees and its heads for all widths."""
+        perm, deg, bad = self.dec.decode(pol, int(w), bias, self.xbuf if record else None, head=head)
+        self.work += 1
+        tstar = self.bank_x(perm, deg)
         sw, st = self.eng.staircase(deg)
         tw = staircase_t_at(sw, st, w, self.n)
-        s = strip.get(w, 1)
-        v = s * (self.n - tw)
-        self.note_specialist(pol, w, tw, deg)
-        if endpoint and self.p["endpoint_shaping"]:
-            v += s * (1.0 - min(self.critical(deg, w), 2 * self.n) / (2.0 * self.n + 1.0))
-        return v
+        if tstar is not None and tstar[w] < tw:
+            tw = int(tstar[w])
+        return tw, deg, tstar
 
     # --------------------------------------------------------------- specialists
     def note_specialist(self, pol, w, tw, deg):
         """Remember, per target width, the network whose own rollout reached the smallest head
         (at the endpoint: no head and the least critical mass). The plasticity arm starts there."""
-        if not self.p["plastic"]:
+        if not (self.p["plastic"] or self.p["grow"]):
             return
         key = (tw, self.critical(deg, w) if tw == 0 else 0)
         cur = self.spec.get(w)
         if cur is None or key < cur["key"]:
-            self.spec[w] = {"pol": pol.state(), "key": key, "bias": None, "sigma": self.p["np_sigma"],
+            st = pol.state()
+            c = float(np.abs(st["lw"]).max())
+            if c > 0:                                    # unit scale: the thresholds' noise is relative to it
+                st["lw"] = (st["lw"] / c).astype(np.float32)
+                st["leaf"] = (st["leaf"] / c).astype(np.float32)
+            self.spec[w] = {"pol": st, "key": key, "bias": None, "sigma": self.p["np_sigma"],
                             "rounds": 0, "steps": 0}
 
     # ------------------------------------------------------------------- start
@@ -657,20 +783,31 @@ class GBS(Method):
         if self.p["gbdt"]:
             self.ctx.log(f"tree learner: {learner_version(self.p['learner'])}")
         self.spec = {}
+        self.work = 0.0                                       # rollouts and evaluations done: the bandit's clock
+        self.extractions = self.extract_gains = self.shared = 0
         for perm, deg in seeding.portfolio(self.eng, self.crng, self.g):
-            self.bank_deg(perm, deg)
+            self.bank_x(perm, deg)
         self.S = {"lin": Search(self, "lin", False)}
         if self.p["gbdt"]:
             self.S["tree"] = Search(self, "tree", True)
-        self.cpu = {a: 0.0 for a in self.arms}
-        self.rate = {a: [0.0, 0.0] for a in self.arms}       # decayed [hypervolume gained, CPU seconds]
+        for srch in self.S.values():
+            srch.start()
+        self.cpu = {a: 0.0 for a in self.arms}                # work spent per arm
+        self.rate = {a: [0.0, 0.0] for a in self.arms}       # decayed [hypervolume gained, work]
         self.pulls = {a: 0 for a in self.arms}
         self.gains = {a: 0 for a in self.arms}
         self.polishes = self.polish_gains = 0
         self.np_rounds = self.np_steps = self.np_tree_steps = 0
+        self.grow_moves = 0
+        self.growth = {}
 
     # --------------------------------------------------------------- one step
     def step(self):
+        """One pull of one arm. The clock of the bandit is work (rollouts and exact evaluations; a
+        local-search move counts as the part of an ordering it re-evaluates, a tree fit as its rows),
+        not CPU time: the same seed gives the same run (same machine and libraries), however loaded the
+        machine is, and a time budget only decides where it stops. An arm's share of the work is proportional to the hypervolume it gained per
+        unit of work over about its last `credit_window` units, with a floor."""
         arm = None
         for a in self.arms:                      # every arm once before any comparison
             if self.rate[a][1] <= 0.0:
@@ -679,29 +816,35 @@ class GBS(Method):
         if arm is None:
             r = np.array([max(0.0, self.rate[a][0]) / self.rate[a][1] for a in self.arms])
             tot = r.sum()
-            pr = np.full(len(self.arms), 1.0 / len(self.arms)) if tot <= 0 else r / tot
-            pr = np.maximum(pr, self.p["min_share"])
+            share = np.full(len(self.arms), 1.0 / len(self.arms)) if tot <= 0 else r / tot
+            floor = np.array([self.p["lin_share"] if a == "lin" else self.p["min_share"] for a in self.arms])
+            share = np.maximum(share, floor)
+            # pulls differ in size: the probability of a pull that gives the arm its share of the work
+            size = np.array([self.cpu[a] / max(1, self.pulls[a]) for a in self.arms])
+            pr = share / np.maximum(size, 1e-9)
             pr = pr / pr.sum()
             arm = self.arms[int(self.g.choice(len(self.arms), p=pr))]
         hv0 = self.ctx.arch.hv()
-        t0 = time.process_time()
+        w0 = self.work
         if arm == "ls":
             self._polish()
         elif arm == "np":
             self._plastic()
+        elif arm == "grow":
+            self._grow()
         else:
             self.S[arm].step()
-        dt = max(time.process_time() - t0, 1e-6)
+        dw = max(self.work - w0, 1e-3)
         gain = self.ctx.arch.hv() - hv0
-        self.cpu[arm] += dt
+        self.cpu[arm] += dw
         self.pulls[arm] += 1
         self.gains[arm] += int(gain)
-        # credit over the arm's own last minute or so of CPU time: an evolution strategy earns in
-        # bursts (when a run converges), and a short memory would starve it between them
+        # credit over the arm's own recent work: an evolution strategy earns in bursts (when a run
+        # converges), and a short memory would starve it between them
         v = self.rate[arm]
-        keep = math.exp(-dt / self.p["credit_window"])
+        keep = math.exp(-dw / self.p["credit_window"])
         v[0] = keep * v[0] + gain
-        v[1] = keep * v[1] + dt
+        v[1] = keep * v[1] + dw
 
     # ----------------------------------------------------------------- polishing
     def _polish(self):
@@ -720,16 +863,17 @@ class GBS(Method):
         else:
             _, _, better = te.ls_target(self.eng, self.inc, arch, w, iters, self.crng, window=self.p["ls_window"])
         self.ctx.evals += iters
+        self.work += iters * self.p["ls_window"] / self.n     # a move re-evaluates a window, not the ordering
         self.polishes += 1
         if better > 0:
             self.polish_gains += 1
+            if self.p["extract"]:
+                perm2, deg2 = self.inc.get()
+                self.bank_x(perm2, deg2)
 
     # ------------------------------------------------------ intrinsic plasticity
     def _np_roll(self, pol, w, bias, endpoint, record=False):
-        perm, deg, bad = self.dec.decode(pol, int(w), bias, self.xbuf if record else None)
-        self.bank_deg(perm, deg)
-        sw, st = self.eng.staircase(deg)
-        tw = staircase_t_at(sw, st, w, self.n)
+        tw, deg, _ = self.roll(pol, w, bias, record)
         return (tw, self.critical(deg, w) if (endpoint and tw == 0) else 0)
 
     def _plastic(self):
@@ -771,7 +915,7 @@ class GBS(Method):
         if keys[b_star] < best_key:
             best_key, best = keys[b_star], ("bias", (bias0 + xi[b_star]).astype(np.float32))
         if not np.any(util != 0.0):
-            self._np_done(sp, best, best_key, ref)
+            self._np_done(w, sp, best, best_key, ref)
             return
         # (b) thresholds: the reward-weighted noise
         gvec = (util[:, None] * xi).sum(0) / (len(xi) * sigma)
@@ -800,9 +944,9 @@ class GBS(Method):
                     k = self._np_roll(cand_pol, w, sp["bias"], endpoint)
                     if k < best_key:
                         best_key, best = k, ("tree", cand_pol)
-        self._np_done(sp, best, best_key, ref)
+        self._np_done(w, sp, best, best_key, ref)
 
-    def _np_done(self, sp, best, best_key, ref):
+    def _np_done(self, w, sp, best, best_key, ref):
         if best is None:
             sp["sigma"] = max(0.02, sp["sigma"] * 0.95)
             return
@@ -815,15 +959,131 @@ class GBS(Method):
         sp["steps"] += 1
         sp["sigma"] = min(0.5, sp["sigma"] * 1.1)
         self.np_steps += 1
+        if self.p["extract"] and self.p["share"]:
+            self._share(w, sp)
+
+    def _share(self, w, sp):
+        """A specialist that just improved is read at every other selected width: where its
+        decomposition holds a smaller head than that width's own specialist reaches, it becomes that
+        width's specialist too (heads of neighbouring widths are nearly nested, so what was learned
+        for one width is a start for the next)."""
+        ws, _ = self.strips()
+        perm, deg, bad = self.dec.decode(ge.Policy.from_state(sp["pol"]), int(w), sp["bias"])
+        self.work += 1
+        tstar = self.bank_x(perm, deg)
+        if bad >= 0 or tstar is None:
+            return
+        for x in ws[:-1]:
+            if x == w:
+                continue
+            key = (int(tstar[x]), 0)
+            cur = self.spec.get(x)
+            if cur is None or key < cur["key"]:
+                self.spec[x] = {"pol": sp["pol"], "key": key, "bias": None if sp["bias"] is None else sp["bias"].copy(),
+                                "sigma": sp["sigma"], "rounds": 0, "steps": 0}
+                self.shared += 1
+
+    # ------------------------------------------------------- set-space growth
+    def _t_of(self, pol, w, bias=None, head=None):
+        """Head size at width w of one rollout (n if it breaks the cap); the rollout is banked."""
+        perm, deg, bad = self.dec.decode(pol, w, bias, head=head)
+        self.work += 1
+        if bad >= 0:
+            return self.n, perm
+        self.bank_x(perm, deg)
+        sw, st = self.eng.staircase(deg)
+        return staircase_t_at(sw, st, w, self.n), perm
+
+    def _grow_start(self, w):
+        """Where growth starts for width w: the smallest head among (a) the specialist's own rollout,
+        (b) the archive's elite head with the rest ordered again by the specialist or (c) by the
+        min-fill network, (d) the min-fill network's own rollout. The decoder that produced it is
+        the one that orders the rest during growth."""
+        options = []
+        sp = self.spec.get(w)
+        if sp is not None:
+            options.append((ge.Policy.from_state(sp["pol"]), sp["bias"], None))
+        options.append((self.pol_minfill, None, None))
+        elite = self.ctx.arch.get_perm(w)
+        if elite is not None:
+            ehead = np.asarray(elite[: int(self.ctx.arch.best_t(w))], dtype=np.int32)
+            if sp is not None:
+                options.append((ge.Policy.from_state(sp["pol"]), sp["bias"], ehead))
+            options.append((self.pol_minfill, None, ehead))
+        best = None
+        for pol, bias, head in options:
+            t, perm = self._t_of(pol, w, bias, head)
+            if t < self.n and (best is None or t < best[0]):
+                best = (t, pol, bias, perm)
+        if best is None:
+            return None
+        t, pol, bias, perm = best
+        return {"pol": pol.state(), "bias": bias, "head": np.asarray(perm[:t], dtype=np.int32), "queue": None,
+                "done_t": None}
+
+    def _grow(self):
+        """Grow the torso of one target width in set space. The head of a rollout (its first t
+        vertices) can be eliminated in any order with the same result for the rest, so the front is
+        a set problem per width: the largest vertex set whose torso can still be eliminated at
+        width <= w. A move takes one vertex out of the head and lets the network order the larger
+        rest again; it is kept when no step of that rest exceeds w, and the head is then one vertex
+        shorter. Candidates with the fewest neighbours in the torso are tried first. (The move and
+        its order-independence are those of torso deletion in the author's earlier work, where the
+        rest was re-eliminated by min-fill; here the learned network does it.)"""
+        p = self.p
+        arch = self.ctx.arch
+        ws, strip = self.strips()
+        n = self.n
+        cand = []
+        for w in ws[:-1]:
+            gr = self.growth.get(w)
+            if gr is None or gr["done_t"] is None or int(arch.best_t(w)) < gr["done_t"]:
+                cand.append(w)                           # not grown yet, or somebody found a smaller head since
+        if not cand:
+            return
+        w = int(cand[self.g.integers(len(cand))])
+        gr = self.growth.get(w)
+        if gr is None or (gr["done_t"] is not None and int(arch.best_t(w)) < gr["done_t"]):
+            gr = self._grow_start(w)
+            if gr is None:
+                self.growth[w] = {"pol": None, "bias": None, "head": None, "queue": None, "done_t": -1}
+                return
+            self.growth[w] = gr
+        if self._nbrs is None:
+            self._nbrs = [np.asarray(self.eng.neighbours(v), dtype=np.int64) for v in range(n)]
+        head = gr["head"]
+        t = len(head)
+        if t == 0:
+            gr["done_t"] = 0
+            return
+        pol = ge.Policy.from_state(gr["pol"])
+        if gr["queue"] is None:                          # fewest torso neighbours first, ties at random
+            in_torso = np.ones(n, dtype=bool)
+            in_torso[head] = False
+            cnt = np.array([int(in_torso[self._nbrs[v]].sum()) for v in head], dtype=np.float64)
+            gr["queue"] = [int(x) for x in head[np.argsort(cnt + self.g.random(t) * 0.5, kind="stable")]]
+        tries = 0
+        while gr["queue"] and tries < p["grow_tries"]:
+            v = gr["queue"].pop(0)
+            tries += 1
+            t2, perm = self._t_of(pol, w, gr["bias"], head[head != v])
+            if t2 < t:
+                gr["head"] = np.asarray(perm[:t2], dtype=np.int32)
+                gr["queue"] = None
+                self.grow_moves += 1
+                return
+        if not gr["queue"]:
+            gr["done_t"] = t                             # a full pass without a move
 
     # ------------------------------------------------------------- checkpoints
     def get_state(self):
-        return {"g": np_rng_state(self.g), "crng": self.crng.state,
+        return {"g": np_rng_state(self.g), "crng": self.crng.state, "work": self.work,
                 "S": {k: s.get_state() for k, s in self.S.items()}, "spec": self.spec,
                 "cpu": dict(self.cpu), "rate": {a: list(v) for a, v in self.rate.items()},
                 "pulls": dict(self.pulls), "gains": dict(self.gains), "polishes": self.polishes,
                 "polish_gains": self.polish_gains, "np_rounds": self.np_rounds, "np_steps": self.np_steps,
-                "np_tree_steps": self.np_tree_steps}
+                "np_tree_steps": self.np_tree_steps, "grow_moves": self.grow_moves, "growth": self.growth,
+                "extractions": self.extractions, "extract_gains": self.extract_gains, "shared": self.shared}
 
     def set_state(self, d):
         self.g = np_rng_from_state(d["g"])
@@ -837,18 +1097,25 @@ class GBS(Method):
             s.set_state(st)
             self.S[k] = s
         self.cpu = dict(d["cpu"])
+        self.work = float(d.get("work", 0.0))
         self.rate = {a: list(v) for a, v in d["rate"].items()}
         self.pulls = dict(d["pulls"])
         self.gains = dict(d["gains"])
         for k in ("polishes", "polish_gains", "np_rounds", "np_steps", "np_tree_steps"):
             setattr(self, k, d[k])
+        self.grow_moves = d.get("grow_moves", 0)
+        self.growth = d.get("growth", {})
+        self.extractions = d.get("extractions", 0)
+        self.extract_gains = d.get("extract_gains", 0)
+        self.shared = d.get("shared", 0)
 
     def extra_status(self):
         tot = max(1e-9, sum(self.cpu.values()))
-        out = {"cpu_share": {a: round(v / tot, 3) for a, v in self.cpu.items()},
+        out = {"cpu_share": {a: round(v / tot, 3) for a, v in self.cpu.items()}, "work": round(self.work),
                "gain": dict(self.gains), "pulls": dict(self.pulls),
                "polish_gains": self.polish_gains, "np_rounds": self.np_rounds, "np_steps": self.np_steps,
-               "np_tree_steps": self.np_tree_steps, "specialists": len(self.spec)}
+               "np_tree_steps": self.np_tree_steps, "grow_moves": self.grow_moves, "specialists": len(self.spec),
+               "extractions": self.extractions, "extract_gains": self.extract_gains, "shared": self.shared}
         for k, s in self.S.items():
             out[k] = {"generations": s.gen, "restarts": s.restarts, "sigma": s.es.sigma, "trees": s.struct.ntrees,
                       "trees_added": s.trees_added, "trees_stepped": s.trees_stepped}

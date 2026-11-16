@@ -16,20 +16,24 @@ Variants (a run is one variant on one instance, in runs/<instance>/<variant>)
     the eight CPU methods of the OLA 2027 campaign, unchanged
     cuda_torso        Spacekangaroos' method on the GPU, unchanged
     gbs               the thesis method (campaign/methods/gbsnn.py)
-    gbs-*             its ablations: one component switched off or replaced
+    gbs-*             its ablations: one component switched off or added
+    ne1x, ne2x        NE-1 and NE-2 with the thesis method's readout (campaign/methods/readout.py):
+                      a control that separates the readout from the network
     <variant>@<k>     the same variant with seed k (seed 1 has no suffix)
 
 Phases, in this order of priority. A phase advances in rounds: nobody gets
 the next level of CPU time until every run of the phase has reached the
 current one, so a complete table exists at every level.
-    A  development     gbs and its ablations on the development set
-    B  test            the eight CPU methods and gbs on the 300 test instances;
-                       cuda_torso on the GPU
-    C  ablations       the ablations on the subset
-    D  seed 2          gbs, NE-1 and NE-2 with a second seed on the subset
+    A  development     gbs, its ablations and the readout controls on the development set (1 and 2 h)
+    B  test            the eight CPU methods and gbs on the 300 test instances (1, 2, 4, 8 h);
+                       cuda_torso on the GPU (1, 2, 4 h)
+    C  ablations       the ablations on the subset (1, 2, 4 h)
+    R  readout         NE-1 and NE-2 with the readout on the subset (1, 2, 4 h)
+    D  seed 2          gbs, NE-1 and NE-2 with a second seed on the subset (1, 2, 4, 8 h)
+    G  seeds 2 to 5    gbs alone on all 300 test instances (1 and 2 h)
     E  dev, longer     gbs on the development set up to the OLA campaign's levels
-    F  seed 3          a third seed on the subset, if time remains
-B, C, D and F touch the test set and wait for thesis300/state/TEST_UNLOCKED,
+    F  seed 3          NE-1 and NE-2 (and gbs beyond 2 h) with a third seed on the subset, if time remains
+B, C, R, D, G and F touch the test set and wait for thesis300/state/TEST_UNLOCKED,
 which thesis300/unlock_test.sh writes together with the commit that is then
 frozen. While they wait, E runs.
 
@@ -103,26 +107,30 @@ def instance_path(name):
 BASELINES_CPU = ["fcmaes", "hri", "hc", "ea1", "ea2", "nsga2", "ne1", "ne2"]
 GPU_METHOD = "cuda_torso"
 PROPOSED = "gbs"
-ABLATIONS = ["gbs-notrees", "gbs-noplastic", "gbs-linear", "gbs-nopolish", "gbs-randtrees", "gbs-xgboost",
+ABLATIONS = ["gbs-noextract", "gbs-noplastic", "gbs-nogrow", "gbs-nopolish", "gbs-linear", "gbs-trees",
              "gbs-nospike", "gbs-nofill"]
+# the readout given to the two strongest earlier methods (campaign/methods/readout.py): a control
+READOUT_CONTROLS = ["ne1x", "ne2x"]
 SEEDS_EXTRA = [2, 3]
 SEEDED = ["gbs", "ne1", "ne2"]
 SEED_VARIANTS = [f"{m}@{s}" for m in SEEDED for s in SEEDS_EXTRA]
+# further seeds of the thesis method alone, on the whole test set (phase G)
+SEEDS_ALL = [2, 3, 4, 5]
 
-VARIANT = {m: {"method": m, "params": {}, "seed": 1} for m in BASELINES_CPU + [PROPOSED]}
+VARIANT = {m: {"method": m, "params": {}, "seed": 1} for m in BASELINES_CPU + [PROPOSED] + READOUT_CONTROLS}
 VARIANT.update({
-    # no trees anywhere: neither the boosted arm nor the tree step of the plasticity arm
-    "gbs-notrees": {"method": "gbs", "params": {"gbdt": False}, "seed": 1},
-    # no plasticity arm (no node perturbation: neither thresholds nor functional-gradient trees)
+    # no torso extraction: every ordering is read at its end only, as the score reads it
+    "gbs-noextract": {"method": "gbs", "params": {"extract": False}, "seed": 1},
+    # no plasticity arm (no node perturbation of the thresholds)
     "gbs-noplastic": {"method": "gbs", "params": {"plastic": False}, "seed": 1},
-    # the linear network alone: evolution strategy and polishing, no trees, no plasticity
-    "gbs-linear": {"method": "gbs", "params": {"gbdt": False, "plastic": False}, "seed": 1},
-    # trees whose splits are drawn at random instead of chosen by the boosting learner
-    "gbs-randtrees": {"method": "gbs", "params": {"learner": "random"}, "seed": 1},
-    # XGBoost instead of LightGBM as the tree learner
-    "gbs-xgboost": {"method": "gbs", "params": {"learner": "xgboost"}, "seed": 1},
+    # no growth arm (no set-space moves on the head)
+    "gbs-nogrow": {"method": "gbs", "params": {"grow": False}, "seed": 1},
     # no local-search polishing of the archive's elites
     "gbs-nopolish": {"method": "gbs", "params": {"polish": False}, "seed": 1},
+    # weight perturbation and the readout alone: no plasticity, no growth, no polishing
+    "gbs-linear": {"method": "gbs", "params": {"plastic": False, "grow": False, "polish": False}, "seed": 1},
+    # with gradient-boosted trees in the potential: the boosted arm and the tree step of the plasticity arm
+    "gbs-trees": {"method": "gbs", "params": {"gbdt": True}, "seed": 1},
     # no spike-timing inputs (time of the first and of the last spike received)
     "gbs-nospike": {"method": "gbs", "params": {"mask": ["first spike time", "last spike time"]}, "seed": 1},
     # no fill inputs (fill bound, outside share)
@@ -131,19 +139,25 @@ VARIANT.update({
 for _m in SEEDED:
     for _s in SEEDS_EXTRA:
         VARIANT[f"{_m}@{_s}"] = {"method": _m, "params": {}, "seed": _s}
+for _s in SEEDS_ALL:
+    VARIANT[f"gbs@{_s}"] = {"method": "gbs", "params": {}, "seed": _s}
 VARIANT[GPU_METHOD] = {"method": GPU_METHOD, "params": {}, "seed": 1, "gpu": True}
 
 LABEL = {
     "fcmaes": "fcmaes", "hri": "Team HRI", "cuda_torso": "Spacekangaroos", "hc": "Hill Climbing",
     "ea1": "EA-1 MEMETIC-PERM", "ea2": "EA-2 TORSO-QD", "nsga2": "EA-3 NSGA-II",
     "ne1": "NE-1 ANE", "ne2": "NE-2 AQD-NE", "gbs": "GBS",
-    "gbs-notrees": "GBS, no trees", "gbs-noplastic": "GBS, no plasticity", "gbs-linear": "GBS, linear only",
-    "gbs-randtrees": "GBS, random splits", "gbs-xgboost": "GBS, XGBoost",
-    "gbs-nopolish": "GBS, no polishing", "gbs-nospike": "GBS, no spike timing", "gbs-nofill": "GBS, no fill inputs",
+    "ne1x": "NE-1 + torso readout", "ne2x": "NE-2 + torso readout",
+    "gbs-noextract": "GBS, no torso extraction", "gbs-noplastic": "GBS, no plasticity",
+    "gbs-nogrow": "GBS, no growth", "gbs-nopolish": "GBS, no polishing",
+    "gbs-linear": "GBS, weight perturbation only", "gbs-trees": "GBS, with boosted trees",
+    "gbs-nospike": "GBS, no spike timing", "gbs-nofill": "GBS, no fill inputs",
 }
 for _m in SEEDED:
     for _s in SEEDS_EXTRA:
         LABEL[f"{_m}@{_s}"] = f"{LABEL[_m]}, seed {_s}"
+for _s in SEEDS_ALL:
+    LABEL[f"gbs@{_s}"] = f"GBS, seed {_s}"
 # columns of the main table, in the sheet's order
 TABLE_METHODS = ["fcmaes", "hri", "cuda_torso", "hc", "ea1", "ea2", "nsga2", "ne1", "ne2", "gbs"]
 
@@ -151,21 +165,28 @@ TABLE_METHODS = ["fcmaes", "hri", "cuda_torso", "hc", "ea1", "ea2", "nsga2", "ne
 # Campaign end (server local time). Every run is stopped cleanly at this time.
 END = os.environ.get("THESIS300_END", "2027-01-15T23:59:00")
 
-LEVELS_H = [1, 2, 4, 8]                 # CPU-hours per run, phases A to D
+LEVELS_H = [1, 2, 4, 8]                 # CPU-hours per run: the main table (phase B) and the seeds (phase D)
+SHORT_LEVELS_H = [1, 2]                 # phase A (development check) and phase G (seeds on all 300)
+SUBSET_LEVELS_H = [1, 2, 4]             # phases C and R (ablations and readout controls on the subset)
 GPU_LEVELS_H = [1, 2, 4]                # GPU-hours per test instance
 DEV_LONG_LEVELS_H = [12, 16, 20]        # phase E
 
 UNLOCK = "TEST_UNLOCKED"                # file in state/ that opens the test set
 
 PHASES = [
-    {"name": "A", "title": "development set: GBS and its ablations",
-     "keys": [(i, v) for i in DEV for v in [PROPOSED] + ABLATIONS], "levels_h": LEVELS_H, "locked": False},
+    {"name": "A", "title": "development set: GBS, its ablations and the readout controls",
+     "keys": [(i, v) for i in DEV for v in [PROPOSED] + ABLATIONS + READOUT_CONTROLS],
+     "levels_h": SHORT_LEVELS_H, "locked": False},
     {"name": "B", "title": "test set: every CPU method on the 300 instances",
      "keys": [(i, v) for i in TEST_ORDER for v in BASELINES_CPU + [PROPOSED]], "levels_h": LEVELS_H, "locked": True},
     {"name": "C", "title": "test subset: ablations of GBS",
-     "keys": [(i, v) for i in SUBSET_ORDER for v in ABLATIONS], "levels_h": LEVELS_H, "locked": True},
+     "keys": [(i, v) for i in SUBSET_ORDER for v in ABLATIONS], "levels_h": SUBSET_LEVELS_H, "locked": True},
+    {"name": "R", "title": "test subset: NE-1 and NE-2 with the torso readout",
+     "keys": [(i, v) for i in SUBSET_ORDER for v in READOUT_CONTROLS], "levels_h": SUBSET_LEVELS_H, "locked": True},
     {"name": "D", "title": "test subset: seed 2 of GBS, NE-1 and NE-2",
      "keys": [(i, f"{m}@2") for i in SUBSET_ORDER for m in SEEDED], "levels_h": LEVELS_H, "locked": True},
+    {"name": "G", "title": "test set: seeds 2 to 5 of GBS on all 300 instances",
+     "keys": [(i, f"gbs@{k}") for i in TEST_ORDER for k in SEEDS_ALL], "levels_h": SHORT_LEVELS_H, "locked": True},
     {"name": "E", "title": "development set: GBS at the OLA campaign's longer levels",
      "keys": [(i, PROPOSED) for i in DEV_SYNTH], "levels_h": LEVELS_H + DEV_LONG_LEVELS_H, "locked": False},
     {"name": "F", "title": "test subset: seed 3 of GBS, NE-1 and NE-2 (if time remains)",
@@ -201,14 +222,19 @@ if os.environ.get("THESIS300_TEST"):
     _TEST_SET.clear()
     _TEST_SET.update(_test)
     _base = os.environ.get("THESIS300_TEST_BASELINES", "hc,ne1").split(",")
-    _abl = os.environ.get("THESIS300_TEST_ABLATIONS", "gbs-notrees").split(",")
+    _abl = os.environ.get("THESIS300_TEST_ABLATIONS", "gbs-noextract").split(",")
+    _ctl = [x for x in os.environ.get("THESIS300_TEST_CONTROLS", "ne1x").split(",") if x]
     LEVELS_H = _lv
+    SHORT_LEVELS_H = _lv[:1]
+    SUBSET_LEVELS_H = _lv[:1]
     GPU_LEVELS_H = _lv[:1]
     DEV_LONG_LEVELS_H = [_lv[-1] * 1.5]
     TABLE_METHODS = [m for m in TABLE_METHODS if m in _base + [PROPOSED] + ([GPU_METHOD] if os.environ.get("THESIS300_TEST_GPU") else [])]
     BASELINES_CPU = [m for m in BASELINES_CPU if m in _base]
     ABLATIONS = _abl
+    READOUT_CONTROLS = _ctl
     SEED_VARIANTS = ["gbs@2"]
+    SEEDS_ALL = [2, 3]
     OFFICIAL = [i for i in OFFICIAL if i in _dev]
     DEV_SYNTH = [i for i in DEV_SYNTH if i in _dev]
     DEV = OFFICIAL + DEV_SYNTH
@@ -217,18 +243,24 @@ if os.environ.get("THESIS300_TEST"):
     SUBSET = _test[:1]
     SUBSET_ORDER = SUBSET
     INSTANCES = DEV + TEST
+    _title = {ph["name"]: ph["title"] for ph in PHASES}
     PHASES = [
-        {"name": "A", "title": PHASES[0]["title"], "keys": [(i, v) for i in DEV for v in [PROPOSED] + ABLATIONS],
-         "levels_h": LEVELS_H, "locked": False},
-        {"name": "B", "title": PHASES[1]["title"], "keys": [(i, v) for i in TEST for v in BASELINES_CPU + [PROPOSED]],
+        {"name": "A", "title": _title["A"],
+         "keys": [(i, v) for i in DEV for v in [PROPOSED] + ABLATIONS + READOUT_CONTROLS],
+         "levels_h": SHORT_LEVELS_H, "locked": False},
+        {"name": "B", "title": _title["B"], "keys": [(i, v) for i in TEST for v in BASELINES_CPU + [PROPOSED]],
          "levels_h": LEVELS_H, "locked": True},
-        {"name": "C", "title": PHASES[2]["title"], "keys": [(i, v) for i in SUBSET for v in ABLATIONS],
+        {"name": "C", "title": _title["C"], "keys": [(i, v) for i in SUBSET for v in ABLATIONS],
+         "levels_h": SUBSET_LEVELS_H, "locked": True},
+        {"name": "R", "title": _title["R"], "keys": [(i, v) for i in SUBSET for v in READOUT_CONTROLS],
+         "levels_h": SUBSET_LEVELS_H, "locked": True},
+        {"name": "D", "title": _title["D"], "keys": [(i, v) for i in SUBSET for v in SEED_VARIANTS],
          "levels_h": LEVELS_H, "locked": True},
-        {"name": "D", "title": PHASES[3]["title"], "keys": [(i, v) for i in SUBSET for v in SEED_VARIANTS],
-         "levels_h": LEVELS_H, "locked": True},
-        {"name": "E", "title": PHASES[4]["title"], "keys": [(i, PROPOSED) for i in DEV_SYNTH],
+        {"name": "G", "title": _title["G"], "keys": [(i, f"gbs@{k}") for i in TEST for k in SEEDS_ALL],
+         "levels_h": SHORT_LEVELS_H, "locked": True},
+        {"name": "E", "title": _title["E"], "keys": [(i, PROPOSED) for i in DEV_SYNTH],
          "levels_h": LEVELS_H + DEV_LONG_LEVELS_H, "locked": False},
-        {"name": "F", "title": PHASES[5]["title"], "keys": [], "levels_h": LEVELS_H, "locked": True},
+        {"name": "F", "title": _title["F"], "keys": [], "levels_h": LEVELS_H, "locked": True},
     ]
     LONG_RUNS = [(i, PROPOSED) for i in OFFICIAL]
     GPU_KEYS = [(i, GPU_METHOD) for i in TEST] if os.environ.get("THESIS300_TEST_GPU") else []

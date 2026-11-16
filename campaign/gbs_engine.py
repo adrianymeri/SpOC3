@@ -1,6 +1,7 @@
 """
-gbs_engine.py -- Python bindings for engine/libgbs.so, the event-driven
-spiking decoder of the GBS method (see engine/gbs_engine.c).
+gbs_engine.py -- Python bindings for engine/libgbs.so: the event-driven
+spiking decoder and the torso readout of the GBS method (see
+engine/gbs_engine.c).
 
 libgbs.so is built from gbs_engine.c, which includes the campaign engine's
 source unchanged, so step degrees are computed by the same code as for every
@@ -9,6 +10,7 @@ other method. The decoder works on the graph handle of a torso_engine.Engine.
     dec  = Decoder(eng, stat, twin, clique)
     perm, deg, bad = dec.decode(policy, target, bias=None)
     X = dec.features(perm, target)          # (n, NF) inputs at elimination time
+    orderings, tstar = dec.torsos(perm, deg, dec.arch_best(arch))   # the readout
 """
 
 from __future__ import annotations
@@ -53,6 +55,12 @@ lib.te_gbs_debug.restype = None
 lib.te_gbs_debug.argtypes = [_int]
 lib.te_gbs_stats.restype = None
 lib.te_gbs_stats.argtypes = [_i64]
+lib.te_gbs_etree.restype = None
+lib.te_gbs_etree.argtypes = [_vp, _i32, _i32]
+lib.te_gbs_torsos.restype = _int
+lib.te_gbs_torsos.argtypes = [_vp, _i32, _i32, _vp, _int, _vp, _vp, _vp, _vp]
+lib.te_gbs_arch_best.restype = None
+lib.te_gbs_arch_best.argtypes = [_vp, _i32]
 
 FP = 16777216.0          # leaves are summed as integers in units of 2^-24 (engine: GBS_FP)
 
@@ -172,19 +180,28 @@ class Decoder:
         self._stats = np.zeros(5, dtype=np.int64)
         self.fill0 = np.zeros(self.n, dtype=np.int32)       # fill of each vertex in the original graph
         lib.te_gbs_fill0(self.eng.g, self.fill0)
+        self._xp = np.zeros((0, self.n), dtype=np.int32)
+        self._xw = np.zeros(0, dtype=np.int32)
+        self._xt = np.zeros(0, dtype=np.int32)
+        self._bt = np.zeros(te.MAX_TW + 1, dtype=np.int32)
 
     @staticmethod
     def _ptr(a):
         return None if a is None else a.ctypes.data
 
-    def decode(self, pol, target, bias=None, xfire=None, forced=None):
+    def decode(self, pol, target, bias=None, xfire=None, forced=None, head=None):
         """One rollout of the network. Returns (perm, deg, first_bad). xfire: optional (n, NF)
         float32 array that receives each neuron's inputs at the moment it fires. forced: an
-        ordering to replay instead of letting the potentials decide."""
+        ordering to replay instead of letting the potentials decide. head: vertices to eliminate
+        first, in this order; the network orders the rest (the set-space moves use this)."""
         perm = np.zeros(self.n, dtype=np.int32)
         deg = np.zeros(self.n, dtype=np.int32)
         b = None if bias is None else np.ascontiguousarray(bias, dtype=np.float32)
-        f = None if forced is None else te.as_perm(forced)
+        if head is not None:
+            f = np.full(self.n, -1, dtype=np.int32)
+            f[: len(head)] = head
+        else:
+            f = None if forced is None else te.as_perm(forced)
         T = pol.ntrees
         bad = lib.te_gbs_decode(self.eng.g, self.stat, self.ns, pol.lw, T, pol.depth,
                                 self._ptr(pol.feat) if T else None, self._ptr(pol.thr) if T else None,
@@ -195,6 +212,36 @@ class Decoder:
             raise ValueError("too many inputs, too many trees or trees too deep for the decoder")
         self.eng.evaluations += 1
         return perm, deg, int(bad)
+
+    def etree(self, perm):
+        """The elimination tree of an ordering: parent[v], -1 for a root."""
+        parent = np.zeros(self.n, dtype=np.int32)
+        lib.te_gbs_etree(self.eng.g, te.as_perm(perm), parent)
+        return parent
+
+    def arch_best(self, arch):
+        """The archive's best head size per width 0..MAX_TW (a view that the next call overwrites)."""
+        lib.te_gbs_arch_best(arch.a, self._bt)
+        return self._bt
+
+    def torsos(self, perm, deg, best_t=None, kmax=8):
+        """Torso extraction (engine/gbs_engine.c): the torsos the ordering's tree decomposition holds.
+        Returns (orderings, tstar): tstar[w] is the smallest head for width w anywhere in the
+        decomposition; orderings is a list of (perm, width, head size) for up to kmax of its torsos
+        that beat best_t at some width (none when best_t is None)."""
+        tstar = np.zeros(te.MAX_TW + 1, dtype=np.int32)
+        perm, deg = te.as_perm(perm), te.as_perm(deg)
+        if best_t is None or kmax <= 0:
+            lib.te_gbs_torsos(self.eng.g, perm, deg, None, 0, None, None, None, tstar.ctypes.data)
+            return [], tstar
+        if self._xp.shape[0] < kmax:
+            self._xp = np.zeros((kmax, self.n), dtype=np.int32)
+            self._xw = np.zeros(kmax, dtype=np.int32)
+            self._xt = np.zeros(kmax, dtype=np.int32)
+        bt = np.ascontiguousarray(best_t, dtype=np.int32)
+        k = lib.te_gbs_torsos(self.eng.g, perm, deg, bt.ctypes.data, int(kmax), self._xp.ctypes.data,
+                              self._xw.ctypes.data, self._xt.ctypes.data, tstar.ctypes.data)
+        return [(self._xp[j].copy(), int(self._xw[j]), int(self._xt[j])) for j in range(k)], tstar
 
     def stats(self):
         """Counters of the last decode: neuron updates, global events, spikes delivered."""
