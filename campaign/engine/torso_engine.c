@@ -1089,6 +1089,16 @@ int te_ls_target(const G *g, INC *c, A *a, int target, int iters, int window,
  * or -1. */
 #define NLIVE 4
 #define NGLOB 2
+/* Ablation switch (not used by the campaign; default 0 = the adaptive decoder above).
+ * 1 = static decoding: every vertex is scored once, with its live inputs at their initial values
+ *     (current degree = original degree, nothing eliminated, no fill) and progress 0, and never
+ *     rescored, so the ordering is a fixed sort of the initial scores; the cap filter still uses
+ *     the true current degree.
+ * 2 = degree-only: the current degree and its excess over the target stay live; the eliminated
+ *     share and the fill gained are frozen at 0, and progress at 0. */
+static int P_mode = 0;
+void te_policy_set_mode(int m) { P_mode = m; }
+int te_policy_get_mode(void) { return P_mode; }
 static float *P_score = NULL, *P_zs = NULL; static int32_t *P_dcur = NULL, *P_elim = NULL;
 static uint8_t *P_alive = NULL; static int P_n = 0, P_h = 0;
 
@@ -1128,6 +1138,7 @@ int te_policy_decode(const G *g, const float *stat, int NS, const float *weights
         int d0_ = g->deg0[v], dc_ = P_dcur[v], el_ = P_elim[v]; \
         float x0 = dc_ * 0.01f, x1 = (dc_ - target) * 0.01f; \
         float x2 = d0_ ? (float)el_ / d0_ : 0.0f, x3 = (dc_ - (d0_ - el_)) * 0.01f; \
+        if (P_mode == 2) { x2 = 0.0f; x3 = 0.0f; } \
         const float *z_ = P_zs + (size_t)(v) * H; \
         float o_ = b2; \
         for (int h = 0; h < H; h++) { \
@@ -1141,7 +1152,7 @@ int te_policy_decode(const G *g, const float *stat, int NS, const float *weights
     int first = -1;
     uint64_t *nb = g->nb;
     for (int i = 0; i < n; i++) {
-        if (rescore_every > 0 && i > 0 && i % rescore_every == 0) {
+        if (P_mode == 0 && rescore_every > 0 && i > 0 && i % rescore_every == 0) {
             prog = i * inv_n;
             for (int v = 0; v < n; v++) if (P_alive[v]) SCORE(v);
         }
@@ -1166,7 +1177,7 @@ int te_policy_decode(const G *g, const float *stat, int NS, const float *weights
                 int bb = __builtin_ctzll(xx); xx &= xx - 1;
                 int v = w * 64 + bb;
                 P_dcur[v] = cur_degree(s, v);
-                SCORE(v);
+                if (P_mode != 1) SCORE(v);
             }
         }
     }

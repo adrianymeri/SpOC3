@@ -13,6 +13,9 @@ LIST=$(mktemp)
 find results -maxdepth 1 -type f 2>/dev/null >> "$LIST"
 find results/verify -type f 2>/dev/null >> "$LIST"
 find runs -maxdepth 3 -type f \( -name status.json -o -name best.json -o -name anytime.csv -o -name log.txt -o -name own_submission.json \) 2>/dev/null >> "$LIST"
+# the seed and ablation study of 8 Dec 2026 (campaign/study), if it has run
+find study/runs -maxdepth 3 -type f \( -name status.json -o -name best.json -o -name anytime.csv -o -name log.txt -o -name 'done_*' \) 2>/dev/null >> "$LIST"
+[ -f study/state/study.log ] && echo study/state/study.log >> "$LIST"
 for f in state/supervisor_status.json state/supervisor.log state/gpu_setup.log state/gpu_smoke.log; do [ -f "$f" ] && echo "$f" >> "$LIST"; done
 tar czf "$OUT" -T "$LIST"
 rm -f "$LIST"

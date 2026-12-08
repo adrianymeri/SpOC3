@@ -74,6 +74,9 @@ class _Neuro(Method):
         self.stat = np.ascontiguousarray(S["stat"][:, : 4 + self.p["n_spectral"]])
         self.ns = self.stat.shape[1]
         self.dim = te.policy_nweights(self.ns, HIDDEN)
+        mode = int(self.p.get("decode_mode", 0))     # ablation only; the campaign ran mode 0
+        if te.policy_set_mode(mode) != mode:
+            raise RuntimeError("decode_mode not applied")
 
     def _decode(self, theta, target):
         perm, deg, bad = te.policy_decode(self.eng, self.stat, theta.astype(np.float32), HIDDEN,

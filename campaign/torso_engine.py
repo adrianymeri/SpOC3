@@ -392,6 +392,8 @@ _sig("te_ls_target", _int, _vp, _vp, _vp, _int, _int, _int, ctypes.c_double, _u6
      ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_int32), _i64)
 _sig("te_policy_decode", _int, _vp, _f32, _int, _f32, _int, _int, _int, _i32, _i32)
 _sig("te_policy_nweights", _int, _int, _int)
+_sig("te_policy_set_mode", None, _int)
+_sig("te_policy_get_mode", _int)
 
 
 def hc_run(eng, inc, arch, target, iters, rng, cost):
@@ -413,6 +415,12 @@ def ls_target(eng, inc, arch, target, iters, rng, window=24, p_side=0.25):
     arch.stamp += iters
     eng.evaluations += iters
     return int(t.value), int(b.value), int(better)
+
+
+def policy_set_mode(mode):
+    """Ablation switch of the decoder: 0 adaptive (default), 1 static, 2 degree-only."""
+    lib.te_policy_set_mode(int(mode))
+    return int(lib.te_policy_get_mode())
 
 
 def policy_nweights(ns, hidden):
