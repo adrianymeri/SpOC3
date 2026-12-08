@@ -16,12 +16,19 @@ table). On 31 cores the levels are complete after about 5, 20 and 80 hours (abou
 study can be stopped after any complete level. Runs go to `campaign/study/runs/<instance>/<config>_s<seed>/`;
 `campaign/runs` (the campaign's results) is not touched.
 
+**GPU part (added 9 Dec).** `study_gpu.py` runs cuda-torso, the campaign's GPU re-run (unchanged), under the
+same five seeds on the three instances: 15 runs, one at a time on the V100, to 1 and then 4 GPU-hours each (about
+60 hours), in parallel with the CPU part. Its host process uses the hyper-thread sibling of the first core, as in
+the campaign, so the 31 CPU runs are not disturbed. On large-graph it may find nothing valid within 4 GPU-hours
+(the campaign's run needed about 48); that is recorded as an empty submission (score 0), as in the campaign.
+
 ## On the server
 
 ```
 cd ~/SpOC3-ola2027
 git pull --ff-only
 campaign/study/run.sh          # starts in the background; closing the terminal does not stop it
+campaign/study/run_gpu.sh      # the GPU part, also in the background (can start any time)
 campaign/study/status.sh       # progress; when it says "all done":
 ola_up                         # as for the campaign; then on the Mac: ola_get <link>
 ```
