@@ -2,17 +2,21 @@
 """
 study.py -- the seed and ablation study for the OLA 2027 paper (added 8 Dec 2026, after the campaign).
 
-What it runs, on ESA's three instances, each run for --budget CPU-seconds (default 3600 = 1 CPU-hour):
+What it runs, on ESA's three instances:
   * the eight CPU methods of the campaign, with their campaign parameters, under seeds 11..15
     (the campaign itself ran seed 1);
-  * two ablations of NE-1, same seeds and budget: 'ne1-static' (decode_mode=1: the decoder's live
-    inputs frozen, so a policy is a fixed sort of its initial scores) and 'ne1-degree' (decode_mode=2:
-    only the current degree and its excess over the target stay live).
+  * two ablations of NE-1, same seeds: 'ne1-static' (decode_mode=1: the decoder's live inputs frozen,
+    so a policy is a fixed sort of its initial scores) and 'ne1-degree' (decode_mode=2: only the current
+    degree and its excess over the target stay live).
+150 runs. They advance in rounds of equal CPU time, as the campaign's synthetic runs did: every run
+reaches the first level (default 1 CPU-hour) before any run goes on to the next (4, then 16 CPU-hours),
+so the study can be stopped after any complete level. At each level a run stops after a checkpoint, its
+status is kept as done_<seconds> in its folder, and the next round resumes it from the checkpoint.
 Runs are written to campaign/study/runs/<instance>/<config>_s<seed>/ (campaign/runs is never touched),
-one run per physical core (the hyper-thread sibling idle), as in the campaign. Interrupted runs resume
-from their checkpoints when study.py is started again; finished runs are skipped.
+one run per physical core with the hyper-thread sibling idle, as in the campaign. Starting study.py
+again resumes unfinished runs from their checkpoints and skips finished levels.
 
-    python3 campaign/study/study.py [-j N] [--budget S] [--seeds 11-15] [--dry-run]
+    python3 campaign/study/study.py [-j N] [--levels 1,4,16] [--seeds 11-15] [--dry-run]
 """
 from __future__ import annotations
 
@@ -38,6 +42,7 @@ CONFIGS["ne1-static"] = ("ne1", {"decode_mode": 1})
 CONFIGS["ne1-degree"] = ("ne1", {"decode_mode": 2})
 ORDER = ["ne1", "ne2", "ea1", "ea2", "nsga2", "hri", "hc", "fcmaes", "ne1-static", "ne1-degree"]
 INSTANCES = ["medium-graph", "large-graph", "small-graph"]
+RETRIES = 2                               # a run that stops early is started again this many times per level
 
 
 def parse_seeds(s):
@@ -56,8 +61,12 @@ def run_dir(inst, cfg, seed):
     return os.path.join(RUNS, inst, f"{cfg}_s{seed}")
 
 
+def marker(inst, cfg, seed, budget):
+    return os.path.join(run_dir(inst, cfg, seed), f"done_{budget}")
+
+
 def finished(inst, cfg, seed, budget):
-    return os.path.exists(os.path.join(run_dir(inst, cfg, seed), f"done_{budget:.0f}"))
+    return os.path.exists(marker(inst, cfg, seed, budget))
 
 
 def log(msg, to_file=True):
@@ -72,77 +81,96 @@ def log(msg, to_file=True):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("-j", type=int, default=0, help="parallel runs (default: all physical cores but one)")
-    ap.add_argument("--budget", type=float, default=3600.0)
+    ap.add_argument("--levels", default="1,4,16", help="CPU-hours per run at the end of each round")
     ap.add_argument("--seeds", default="11-15")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--limit", type=int, default=0, help=argparse.SUPPRESS)   # tests only
     a = ap.parse_args()
+    budgets = [int(round(float(x) * 3600)) for x in a.levels.split(",")]
     cores = physical_cores()
     cpus = [c[0] for c in cores[1:]] or [c[0] for c in cores]
     if a.j > 0:
         cpus = cpus[: a.j]
-    todo = [j for j in jobs(parse_seeds(a.seeds)) if not finished(*j, a.budget)]
-    total = len(jobs(parse_seeds(a.seeds)))
-    n_done = total - len(todo)
+    alljobs = jobs(parse_seeds(a.seeds))
     if a.limit:
-        todo = todo[: a.limit]
-    waves = -(-len(todo) // max(1, len(cpus)))
-    log(f"study: {total} runs of {a.budget:.0f} CPU-s, {n_done} already done, {len(todo)} to run "
-        f"on {len(cpus)} cores (CPUs {cpus[0]}..{cpus[-1]}); about {waves * a.budget / 3600:.1f} hours",
-        to_file=not a.dry_run)
+        alljobs = alljobs[: a.limit]
+    # what is left, and how long it takes: every level runs in waves of len(cpus) runs
+    eta_h, prev, left = 0.0, 0, []
+    for b in budgets:
+        n = sum(1 for j in alljobs if not finished(*j, b))
+        left.append(n)
+        eta_h += -(-n // len(cpus)) * (b - prev) / 3600
+        prev = b
+    log(f"study: {len(alljobs)} runs, levels {a.levels} CPU-hours, on {len(cpus)} cores (CPUs {cpus[0]}..{cpus[-1]}); "
+        f"runs still to reach each level: {left}; about {eta_h:.0f} hours of wall time left", to_file=not a.dry_run)
     if a.dry_run:
         return
     os.makedirs(STATE, exist_ok=True)
     with open(os.path.join(STATE, "study.pid"), "w") as f:
         f.write(str(os.getpid()))
-    running = {}                               # cpu -> (Popen, job)
+    running = {}                               # cpu -> (Popen, job, budget)
     stop = {"flag": False}
 
     def on_signal(sig, frm):
         stop["flag"] = True
-        for p, _ in running.values():
+        for p, _, _ in running.values():
             if p.poll() is None:
                 p.send_signal(signal.SIGTERM)  # the runner checkpoints and exits
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)
     py = C.PYTHON
-    queue = list(todo)
-    while (queue or running) and not (stop["flag"] and not running):
-        for cpu in cpus:
-            if cpu in running or not queue or stop["flag"]:
-                continue
-            inst, cfg, seed = queue.pop(0)
-            method, extra = CONFIGS[cfg]
-            rd = run_dir(inst, cfg, seed)
-            os.makedirs(rd, exist_ok=True)
-            cmd = ["taskset", "-c", str(cpu), py, os.path.join(CAMPAIGN, "run_method.py"), "--method", method,
-                   "--instance", C.instance_path(inst), "--run-dir", rd, "--seed", str(seed),
-                   "--until-budget", f"{a.budget:.0f}", "--quiet"]
-            for k, v in extra.items():
-                cmd += ["--param", f"{k}={json.dumps(v)}"]
-            out = open(os.path.join(rd, "stdout.txt"), "a")
-            running[cpu] = (subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, cwd=os.path.dirname(CAMPAIGN)),
-                            (inst, cfg, seed))
-            log(f"start {inst} {cfg} seed {seed} on CPU {cpu}")
-        time.sleep(5)
-        for cpu in list(running):
-            p, (inst, cfg, seed) = running[cpu]
-            if p.poll() is None:
-                continue
-            del running[cpu]
-            rd = run_dir(inst, cfg, seed)
-            try:
-                st = json.load(open(os.path.join(rd, "status.json")))
-            except (OSError, ValueError):
-                st = {}
-            if p.returncode == 0 and st.get("budget_s", 0) >= a.budget - 1:
-                open(os.path.join(rd, f"done_{a.budget:.0f}"), "w").write(json.dumps(st))
-                log(f"done  {inst} {cfg} seed {seed}: score {st.get('score')}")
-            else:
-                log(f"stopped {inst} {cfg} seed {seed} (exit {p.returncode}, budget {st.get('budget_s')}); "
-                    f"start study.py again to resume it")
-    left = [j for j in jobs(parse_seeds(a.seeds)) if not finished(*j, a.budget)]
-    log(f"study: {total - len(left)} of {total} runs done" + ("" if left else " -- all done; run ola_up"))
+    for b in budgets:
+        queue = [j for j in alljobs if not finished(*j, b)]
+        if not queue:
+            continue
+        tries = {}
+        log(f"level {b / 3600:g} h: {len(queue)} runs to go")
+        while (queue or running) and not (stop["flag"] and not running):
+            for cpu in cpus:
+                if cpu in running or not queue or stop["flag"]:
+                    continue
+                inst, cfg, seed = queue.pop(0)
+                method, extra = CONFIGS[cfg]
+                rd = run_dir(inst, cfg, seed)
+                os.makedirs(rd, exist_ok=True)
+                cmd = ["taskset", "-c", str(cpu), py, os.path.join(CAMPAIGN, "run_method.py"), "--method", method,
+                       "--instance", C.instance_path(inst), "--run-dir", rd, "--seed", str(seed),
+                       "--until-budget", str(b), "--quiet"]
+                for k, v in extra.items():
+                    cmd += ["--param", f"{k}={json.dumps(v)}"]
+                out = open(os.path.join(rd, "stdout.txt"), "a")
+                running[cpu] = (subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT,
+                                                 cwd=os.path.dirname(CAMPAIGN)), (inst, cfg, seed), b)
+                log(f"start {inst} {cfg} seed {seed} to {b / 3600:g} h on CPU {cpu}")
+            time.sleep(5)
+            for cpu in list(running):
+                p, (inst, cfg, seed), bb = running[cpu]
+                if p.poll() is None:
+                    continue
+                del running[cpu]
+                rd = run_dir(inst, cfg, seed)
+                try:
+                    st = json.load(open(os.path.join(rd, "status.json")))
+                except (OSError, ValueError):
+                    st = {}
+                if p.returncode == 0 and st.get("budget_s", 0) >= bb - 1:
+                    with open(marker(inst, cfg, seed, bb), "w") as f:
+                        f.write(json.dumps(st))
+                    log(f"done  {inst} {cfg} seed {seed} at {bb / 3600:g} h: score {st.get('score')}")
+                elif not stop["flag"] and tries.get((inst, cfg, seed), 0) < RETRIES:
+                    tries[(inst, cfg, seed)] = tries.get((inst, cfg, seed), 0) + 1
+                    queue.append((inst, cfg, seed))
+                    log(f"retry {inst} {cfg} seed {seed} (exit {p.returncode}, budget {st.get('budget_s')})")
+                else:
+                    log(f"stopped {inst} {cfg} seed {seed} (exit {p.returncode}, budget {st.get('budget_s')}); "
+                        f"start the study again to resume it")
+        if stop["flag"]:
+            break
+        n_done = sum(1 for j in alljobs if finished(*j, b))
+        log(f"level {b / 3600:g} h: {n_done} of {len(alljobs)} runs done")
+    complete = [b for b in budgets if all(finished(*j, b) for j in alljobs)]
+    log("study: levels complete: " + (", ".join(f"{b / 3600:g} h" for b in complete) or "none")
+        + (" -- all done; run ola_up" if len(complete) == len(budgets) else ""))
 
 
 if __name__ == "__main__":

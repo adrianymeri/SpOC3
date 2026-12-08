@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Start the OLA 2027 seed and ablation study in the background (survives closing the terminal).
+# 150 runs in rounds of equal CPU time: 1, then 4, then 16 CPU-hours each (about 3.5 days on 31 cores).
 #   campaign/study/run.sh            all physical cores but one
 #   campaign/study/run.sh -j 8       only 8 parallel runs (when something else uses the server)
 # Progress: campaign/study/status.sh. Starting it again resumes interrupted runs and skips finished ones.

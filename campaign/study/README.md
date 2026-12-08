@@ -1,18 +1,20 @@
-# Seed and ablation study for the OLA 2027 paper (8 Dec 2026)
+# Seed and ablation study for the OLA 2027 paper (8-9 Dec 2026)
 
 Runs after the campaign, on the same server, with the campaign's code and parameters. It answers the two
 questions reviewers ask of a one-run-per-instance study:
 
 1. **Run-to-run variation.** The eight CPU methods on ESA's three instances under five more seeds (11-15;
-   the campaign ran seed 1), 1 CPU-hour each.
+   the campaign ran seed 1).
 2. **Is adaptive decoding what helps?** NE-1 with the decoder's live inputs frozen (`ne1-static`: a policy
    becomes a fixed sort of its initial scores) and with only the current degree live (`ne1-degree`), same
-   seeds and budget. The switch is `decode_mode` in `methods/neuro.py` / `te_policy_set_mode` in the engine;
-   mode 0, the default, is the campaign's decoder unchanged (`tests/test_decode_mode.py`).
+   seeds. The switch is `decode_mode` in `methods/neuro.py` / `te_policy_set_mode` in the engine; mode 0,
+   the default, is the campaign's decoder unchanged (`tests/test_decode_mode.py`).
 
-150 runs of 1 CPU-hour, one per physical core with its hyper-thread sibling idle, as in the campaign: about
-5 hours on 31 cores. Runs go to `campaign/study/runs/<instance>/<config>_s<seed>/`; `campaign/runs` (the
-campaign's results) is not touched.
+150 runs, one per physical core with its hyper-thread sibling idle, as in the campaign. They advance in
+rounds of equal CPU time: all 150 reach 1 CPU-hour, then 4, then 16 (the budget of the paper's synthetic
+table). On 31 cores the levels are complete after about 5, 20 and 80 hours (about 3.5 days in all); the
+study can be stopped after any complete level. Runs go to `campaign/study/runs/<instance>/<config>_s<seed>/`;
+`campaign/runs` (the campaign's results) is not touched.
 
 ## On the server
 
@@ -24,8 +26,9 @@ campaign/study/status.sh       # progress; when it says "all done":
 ola_up                         # as for the campaign; then on the Mac: ola_get <link>
 ```
 
+- A snapshot (`ola_up`) can be sent at any time; it carries every level completed so far.
 - If something else is using the server, start it with fewer parallel runs, e.g. `campaign/study/run.sh -j 8`
-  (16 waves, about 19 hours). The total CPU time per run does not change.
+  (the levels then take about four times as long). The CPU time per run does not change.
 - After a reboot or a stop (`kill $(cat campaign/study/state/study.pid)`), `campaign/study/run.sh` again
-  resumes the unfinished runs from their checkpoints and skips the finished ones.
-- `campaign/snapshot.sh` (used by `ola_up`) now also packs the study's runs.
+  resumes the unfinished runs from their checkpoints and skips the finished levels.
+- `campaign/snapshot.sh` (used by `ola_up`) also packs the study's runs.
