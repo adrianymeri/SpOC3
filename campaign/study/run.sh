@@ -29,7 +29,13 @@ fi
 (cd "$REPO" && "$PY" "$DIR/study.py" --dry-run "$@" | head -n 1)
 "$DIR/watchdog.sh" >> "$DIR/state/watchdog.log" 2>&1
 tail -n 2 "$DIR/state/watchdog.log" 2>/dev/null
-if [ -d "/proc/$(cat "$DIR/state/study.pid" 2>/dev/null)" ] && ! grep -q '^State:[[:space:]]*Z' "/proc/$(cat "$DIR/state/study.pid")/status" 2>/dev/null; then
+running() {   # $1 pid file, $2 script name
+  local p; p="$(cat "$1" 2>/dev/null)"
+  [ -n "$p" ] && [ -d "/proc/$p" ] && ! grep -q '^State:[[:space:]]*Z' "/proc/$p/status" 2>/dev/null \
+    && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "$2"
+}
+sleep 3
+if running "$DIR/state/study.pid" study.py; then
   echo "CPU part running (pid $(cat "$DIR/state/study.pid")); progress: campaign/study/status.sh"
 else
   echo "CPU part not running: all levels complete, or see campaign/study/state/study.out"

@@ -32,7 +32,13 @@ fi
 (cd "$REPO" && "$PY" "$DIR/study_gpu.py" --dry-run "$@" | head -n 1)
 "$DIR/watchdog.sh" >> "$DIR/state/watchdog.log" 2>&1
 tail -n 2 "$DIR/state/watchdog.log" 2>/dev/null
-if [ -d "/proc/$(cat "$DIR/state/study_gpu.pid" 2>/dev/null)" ] && ! grep -q '^State:[[:space:]]*Z' "/proc/$(cat "$DIR/state/study_gpu.pid")/status" 2>/dev/null; then
+running() {   # $1 pid file, $2 script name
+  local p; p="$(cat "$1" 2>/dev/null)"
+  [ -n "$p" ] && [ -d "/proc/$p" ] && ! grep -q '^State:[[:space:]]*Z' "/proc/$p/status" 2>/dev/null \
+    && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "$2"
+}
+sleep 3
+if running "$DIR/state/study_gpu.pid" study_gpu.py; then
   echo "GPU part running (pid $(cat "$DIR/state/study_gpu.pid")); progress: campaign/study/status.sh"
 else
   echo "GPU part not running: all levels complete, or see campaign/study/state/study_gpu.out"

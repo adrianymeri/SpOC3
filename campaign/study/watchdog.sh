@@ -12,7 +12,9 @@ export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 [ -f "$CAMPAIGN/state/env.sh" ] && . "$CAMPAIGN/state/env.sh"
 PY="${CAMPAIGN_PYTHON:-python3}"
 mkdir -p "$DIR/state"
-exec 9>"$DIR/state/watchdog.lock"
+# The lock is on its own file and closed (9>&-) in every process the watchdog starts, so a running driver never
+# holds it (the first version let the CPU driver inherit it, which kept later checks from starting the GPU part).
+exec 9>"$DIR/state/watchdog2.lock"
 flock -n 9 || exit 0
 [ -f "$DIR/state/STOP" ] && exit 0
 pgrep -f "campaign/supervisor.py" >/dev/null && exit 0
@@ -36,7 +38,7 @@ if [ -f "$DIR/state/cpu_args" ] && ! alive "$DIR/state/study.pid" study.py \
    && ! (cd "$REPO" && "$PY" "$DIR/study.py" --check-done $CPU_ARGS); then
   if stop_orphans "run_method.py .*campaign/study/runs/"; then
     say "starting the CPU part"
-    (cd "$REPO" && exec nohup setsid "$PY" "$DIR/study.py" $CPU_ARGS >> "$DIR/state/study.out" 2>&1 < /dev/null) &
+    (cd "$REPO" && exec nohup setsid "$PY" "$DIR/study.py" $CPU_ARGS >> "$DIR/state/study.out" 2>&1 < /dev/null 9>&-) &
     for _ in $(seq 1 30); do alive "$DIR/state/study.pid" study.py && break; sleep 1; done
   fi
 fi
@@ -45,7 +47,7 @@ if [ -f "$DIR/state/gpu_args" ] && ! alive "$DIR/state/study_gpu.pid" study_gpu.
    && ! (cd "$REPO" && "$PY" "$DIR/study_gpu.py" --check-done $GPU_ARGS); then
   if stop_orphans "cuda_torso.py .*campaign/study/runs/"; then
     say "starting the GPU part"
-    (cd "$REPO" && exec nohup setsid "$PY" "$DIR/study_gpu.py" $GPU_ARGS >> "$DIR/state/study_gpu.out" 2>&1 < /dev/null) &
+    (cd "$REPO" && exec nohup setsid "$PY" "$DIR/study_gpu.py" $GPU_ARGS >> "$DIR/state/study_gpu.out" 2>&1 < /dev/null 9>&-) &
     for _ in $(seq 1 30); do alive "$DIR/state/study_gpu.pid" study_gpu.py && break; sleep 1; done
   fi
 fi
