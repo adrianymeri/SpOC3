@@ -34,8 +34,12 @@ ola_up                         # as for the campaign; then on the Mac: ola_get <
 ```
 
 - A snapshot (`ola_up`) can be sent at any time; it carries every level completed so far.
+- `run.sh` and `run_gpu.sh` install a watchdog in cron (every 5 minutes and at boot, `watchdog.sh`): if a part's
+  driver is not running and its levels are not complete, it stops any runs left without their driver (they
+  checkpoint on SIGTERM) and starts the driver again; every run resumes from its checkpoint. `stop.sh` stops
+  both parts and the watchdog (`run.sh` starts again).
 - If something else is using the server, start it with fewer parallel runs, e.g. `campaign/study/run.sh -j 8`
   (the levels then take about four times as long). The CPU time per run does not change.
-- After a reboot or a stop (`kill $(cat campaign/study/state/study.pid)`), `campaign/study/run.sh` again
-  resumes the unfinished runs from their checkpoints and skips the finished levels.
+- After `stop.sh`, `campaign/study/run.sh` resumes the unfinished runs from their checkpoints and skips the
+  finished levels.
 - `campaign/snapshot.sh` (used by `ola_up`) also packs the study's runs.

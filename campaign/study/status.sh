@@ -9,23 +9,21 @@ CAMPAIGN="$(dirname "$DIR")"
 import glob, json, os, statistics, sys
 d = sys.argv[1]
 pid = os.path.join(d, "state", "study.pid")
-alive = False
-if os.path.exists(pid):
+def running(pidfile, name):   # a live (not zombie) process running that script
     try:
-        os.kill(int(open(pid).read()), 0); alive = True
+        p = int(open(pidfile).read())
+        st = open(f"/proc/{p}/status").read()
+        cmd = open(f"/proc/{p}/cmdline", "rb").read().decode(errors="replace")
     except (OSError, ValueError):
-        pass
+        return False
+    return "State:\tZ" not in st and name in cmd
+alive = running(pid, "study.py")
 by_level = {}
 for f in glob.glob(os.path.join(d, "runs", "*", "*", "done_*")):
     b = int(os.path.basename(f).split("_")[1])
     rd = os.path.dirname(f); inst = os.path.basename(os.path.dirname(rd)); cfg = os.path.basename(rd).rsplit("_s", 1)[0]
     by_level.setdefault(b, {}).setdefault(inst, {}).setdefault(cfg, []).append(json.load(open(f)).get("score"))
-gpid = os.path.join(d, "state", "study_gpu.pid"); galive = False
-if os.path.exists(gpid):
-    try:
-        os.kill(int(open(gpid).read()), 0); galive = True
-    except (OSError, ValueError):
-        pass
+galive = running(os.path.join(d, "state", "study_gpu.pid"), "study_gpu.py")
 print(f"study {'RUNNING' if alive else 'not running'} (CPU part); GPU part (cuda-torso) {'RUNNING' if galive else 'not running'}")
 count = lambda b, gpu: sum(len(v) for inst in by_level[b].values() for c, v in inst.items() if (c == "cuda") == gpu)
 for b in sorted(by_level):

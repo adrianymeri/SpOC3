@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--levels", default="1,4", help="GPU-hours per run at the end of each round")
     ap.add_argument("--seeds", default="11-15")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--check-done", action="store_true", help="exit 0 if every level is complete, else 1")
     ap.add_argument("--limit", type=int, default=0, help=argparse.SUPPRESS)            # tests only
     ap.add_argument("--device", default="cuda", help=argparse.SUPPRESS)               # tests only
     ap.add_argument("--no-self-check", action="store_true", help=argparse.SUPPRESS)   # tests only
@@ -64,6 +65,8 @@ def main():
     jobs = [(inst, seed) for seed in parse_seeds(a.seeds) for inst in INSTANCES]
     if a.limit:
         jobs = jobs[: a.limit]
+    if a.check_done:
+        sys.exit(0 if all(os.path.exists(marker(*j, b)) for j in jobs for b in budgets) else 1)
     cores = physical_cores()
     gpu_cpu = cores[0][1] if len(cores[0]) > 1 else cores[0][0]
     bfile = os.path.join(C.STATE, "cuda_backend")
@@ -134,4 +137,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:
+        import traceback
+        log("study_gpu.py stopped by an error:\n" + traceback.format_exc())
+        raise

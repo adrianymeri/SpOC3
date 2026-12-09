@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Start the OLA 2027 seed and ablation study in the background (survives closing the terminal).
-# 150 runs in rounds of equal CPU time: 1, then 4, then 16 CPU-hours each (about 3.5 days on 31 cores).
+# Start (or resume) the CPU part of the OLA 2027 seed and ablation study in the background:
+# 150 runs in rounds of equal CPU time, 1, then 4, then 16 CPU-hours each (about 3.5 days on 31 cores).
 #   campaign/study/run.sh            all physical cores but one
 #   campaign/study/run.sh -j 8       only 8 parallel runs (when something else uses the server)
-# Progress: campaign/study/status.sh. Starting it again resumes interrupted runs and skips finished ones.
+# It also installs a watchdog in cron (every 5 minutes and at boot) that restarts the study after a reboot, a
+# crash or a closed session; runs resume from their checkpoints. Progress: campaign/study/status.sh.
+# Stop everything: campaign/study/stop.sh.
 set -u
 DIR="$(cd "$(dirname "$0")" && pwd)"
 CAMPAIGN="$(dirname "$DIR")"
@@ -11,16 +13,24 @@ REPO="$(dirname "$CAMPAIGN")"
 [ -f "$CAMPAIGN/state/env.sh" ] && . "$CAMPAIGN/state/env.sh"
 PY="${CAMPAIGN_PYTHON:-python3}"
 mkdir -p "$DIR/state"
-if [ -f "$DIR/state/study.pid" ] && kill -0 "$(cat "$DIR/state/study.pid")" 2>/dev/null; then
-  echo "the study is already running (pid $(cat "$DIR/state/study.pid")); see campaign/study/status.sh"; exit 0
-fi
 if pgrep -f "campaign/supervisor.py" >/dev/null; then
   echo "the campaign supervisor is running; stop it first (campaign/stop.sh)"; exit 1
 fi
-load=$(cut -d' ' -f1 /proc/loadavg)
-echo "current load: $load (about 0 when the server is free)"
-make -s -C "$CAMPAIGN/engine" || { echo "engine build failed"; exit 1; }   # once, before the runs start
+make -s -C "$CAMPAIGN/engine" || { echo "engine build failed"; exit 1; }   # once, before any run starts
+echo "current load: $(cut -d' ' -f1 /proc/loadavg) (about 0 when the server is free)"
+printf '%s ' "$@" > "$DIR/state/cpu_args"
+rm -f "$DIR/state/STOP"
+if [ -z "${STUDY_NO_CRON:-}" ]; then
+  (crontab -l 2>/dev/null | grep -v "campaign/study/watchdog.sh"
+   echo "*/5 * * * * $DIR/watchdog.sh >> $DIR/state/watchdog.log 2>&1"
+   echo "@reboot sleep 90; $DIR/watchdog.sh >> $DIR/state/watchdog.log 2>&1") | crontab - \
+    && echo "watchdog installed in cron (every 5 minutes and at boot)"
+fi
 (cd "$REPO" && "$PY" "$DIR/study.py" --dry-run "$@" | head -n 1)
-(cd "$REPO" && exec nohup setsid "$PY" "$DIR/study.py" "$@" >> "$DIR/state/study.out" 2>&1 < /dev/null) &
-sleep 2
-echo "study started in the background; progress: campaign/study/status.sh"
+"$DIR/watchdog.sh" >> "$DIR/state/watchdog.log" 2>&1
+tail -n 2 "$DIR/state/watchdog.log" 2>/dev/null
+if [ -d "/proc/$(cat "$DIR/state/study.pid" 2>/dev/null)" ] && ! grep -q '^State:[[:space:]]*Z' "/proc/$(cat "$DIR/state/study.pid")/status" 2>/dev/null; then
+  echo "CPU part running (pid $(cat "$DIR/state/study.pid")); progress: campaign/study/status.sh"
+else
+  echo "CPU part not running: all levels complete, or see campaign/study/state/study.out"
+fi

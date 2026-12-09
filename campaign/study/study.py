@@ -84,6 +84,7 @@ def main():
     ap.add_argument("--levels", default="1,4,16", help="CPU-hours per run at the end of each round")
     ap.add_argument("--seeds", default="11-15")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--check-done", action="store_true", help="exit 0 if every level is complete, else 1")
     ap.add_argument("--limit", type=int, default=0, help=argparse.SUPPRESS)   # tests only
     a = ap.parse_args()
     budgets = [int(round(float(x) * 3600)) for x in a.levels.split(",")]
@@ -94,6 +95,8 @@ def main():
     alljobs = jobs(parse_seeds(a.seeds))
     if a.limit:
         alljobs = alljobs[: a.limit]
+    if a.check_done:
+        sys.exit(0 if all(finished(*j, b) for j in alljobs for b in budgets) else 1)
     # what is left, and how long it takes: every level runs in waves of len(cpus) runs
     eta_h, prev, left = 0.0, 0, []
     for b in budgets:
@@ -174,4 +177,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:
+        import traceback
+        log("study.py stopped by an error:\n" + traceback.format_exc())
+        raise
