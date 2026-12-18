@@ -1,0 +1,1 @@
+{"method": "cuda_torso", "instance": "large-graph", "n": 2426, "state": "slice-done", "pid": 5397, "budget_s": 3601.2, "until_budget_s": 3600.0, "score": 0, "own_selection_score": -4569950, "generation": 3167, "evaluations": 3243008, "banked_elites": 2325, "front": [], "updated_utc": "2026-12-10T01:33:58Z", "extra": {"generation": 3167, "own_selection_score": -4569950}}

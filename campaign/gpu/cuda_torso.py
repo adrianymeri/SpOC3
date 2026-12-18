@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-cuda_torso.py -- Spacekangaroos' cuda-torso, re-run as published, made resumable.
+cuda_torso.py -- Jake Forsey's cuda-torso, re-run as published, made resumable.
 
 The search is leaderboard-references/cuda-torso/run.py line for line: the same
 features (5 degree-profile values + 32 Laplacian eigenvectors, squares and

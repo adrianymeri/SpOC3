@@ -1,5 +1,10 @@
 # Torso Decompositions — the problem, explained from scratch
 
+> **OLA 2027 paper.** The code, instances, run data and a full description of the algorithms of
+> *Neuroevolution of Adaptive Elimination Policies for Bi-objective Torso Decompositions*
+> (A. Ymeri and K. Sylejmani, OLA 2027) are in [`ola2027/`](ola2027/README.md).
+> The rest of this file explains the hill climber of our AlbShkenca 2026 paper.
+
 This branch contains the **simplest possible** working solution to the ESA
 SpOC-3 "Torso Decompositions" problem, written so that someone who has never
 seen the problem can read it in one sitting and understand all of it.
@@ -21,7 +26,7 @@ validate.py            check an answer is legal and re-score it
 test_correctness.py    27 checks proving the above is right
 data/                  3 competition graphs, 30 synthetic, a toy
 harness/               run everything, merge results, the operator ablation
-leaderboard-references/ the winning entry, and a CPU port of it
+leaderboard-references/ Jake Forsey's cuda-torso entry, and a CPU port of it
 ```
 
 Read this file top to bottom and you will know: what the problem is, how an
@@ -239,7 +244,7 @@ page (`graph_torso_udp._perm2fitness`) stops the walk, sets the width to
 This repository is stricter. `harness/bench_one.py` discards a whole
 submission if any one of its vectors breaks the cap, and the search code never
 keeps such a point. Neither choice moves a comparison here: every method's
-output stays inside the cap, except on the three rows where Spacekangaroos
+output stays inside the cap, except on the three rows where cuda-torso
 found nothing legal at all — and scored ESA's way it would still rank last
 on those rows.
 
@@ -698,7 +703,7 @@ resuming from its own CSV, so four of them launch side by side via
 `run_mac.sh` without contending; `status.sh` reports progress,
 `merge_results.py` combines the per-solver CSVs, and `report.py` regenerates
 every table in the results sheet from them. `spoc3_benchmark.ipynb` runs
-Spacekangaroos' `cuda-torso` on a Kaggle GPU, since that entry needs one. The
+Jake Forsey's `cuda-torso` on a Kaggle GPU, since that entry needs one. The
 raw CSVs from the comparison are committed alongside them. Four checks sit
 beside them: `robustness.py` re-derives the verdicts, the session test, the
 budget sweep and the leaderboard placements; `esa_crosscheck.py` runs ESA's
@@ -847,7 +852,7 @@ after the bound was written.
 
 ---
 
-# Part 10 — The instances, and comparing against the winners
+# Part 10 — The instances, and comparing against the leaderboard methods
 
 ## 10.1 The thirty extra instances
 
@@ -969,7 +974,7 @@ and 0.05 for a large-family one, because large-graph's periphery is only
 
 ## 10.3 Comparing against the leaderboard entries
 
-`leaderboard-references/` holds the winning entry and a CPU reimplementation
+`leaderboard-references/` holds Jake Forsey's cuda-torso entry and a CPU reimplementation
 of it. The original needs an NVIDIA GPU, a compiled CUDA kernel and PyTorch,
 and has the three official graph sizes hardcoded — so it cannot run here, and
 it is vendored for reference and attribution only. **It ships with no licence
@@ -1120,7 +1125,7 @@ small-graph at 30 s, once unrestricted and once pinned with
 
 | solver | threads free | pinned to 1 core |
 |---|---:|---:|
-| Spacekangaroos | 1510 evals, -1,796,719 | **1997 evals, -1,800,321** |
+| cuda-torso (CPU port) | 1510 evals, -1,796,719 | **1997 evals, -1,800,321** |
 | fast-cma-es | **1687 evals, -1,801,407** | 1345 evals, -1,794,332 |
 | hill climbing | 9590 evals, -1,814,541 | 9778 evals, -1,814,542 |
 
@@ -1133,7 +1138,7 @@ either way. The 2% difference is seed noise.
 evaluations. It is a package built for parallel optimisation and throttling
 it would misrepresent the method.
 
-**Spacekangaroos is *hurt* by them.** Pinning it *gains* 32% more
+**The cuda-torso port is *hurt* by them.** Pinning it *gains* 32% more
 evaluations and a better score. Its inner loop is a 104x1357 matrix-vector
 product -- far too small to parallelise -- so the BLAS threads spend their
 time spin-waiting instead of working. That is a configuration pathology, not

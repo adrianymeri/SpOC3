@@ -1,0 +1,298 @@
+instance,family,method,label,state,score,budget_h,evaluations,change_24h,last_improvement_utc,endpoint_width,esa_virtual_rank,engine_check,esa_eval_check,heartbeat_age_min
+small-graph,small,ea1,EA-1 MEMETIC-PERM,stopped,-1827076,718.501,51697129097,0,2026-11-15T20:55:38Z,15,7,True,True,5726.4
+small-graph,small,ea2,EA-2 TORSO-QD,stopped,-1825232,718.52,35928859876,0,2026-11-13T19:28:40Z,19,7,True,True,5726.4
+small-graph,small,nsga2,EA-3 NSGA-II,stopped,-1823877,718.453,3411604900,0,2026-11-15T11:37:16Z,20,7,True,True,5726.4
+small-graph,small,ne1,NE-1 ANE,stopped,-1829009,718.491,501095432,0,2026-11-15T15:18:30Z,15,6,True,True,5726.4
+small-graph,small,ne2,NE-2 AQD-NE,stopped,-1828769,718.488,361611145,0,2026-11-13T18:38:06Z,15,6,True,True,5726.4
+small-graph,small,hri,Team HRI,stopped,-1826718,718.519,4971631048,0,2026-11-15T00:35:46Z,16,7,True,True,5726.4
+small-graph,small,hc,Hill Climbing,stopped,-1822422,718.54,17507715951,0,2026-11-04T02:25:53Z,19,7,True,True,5726.4
+small-graph,small,fcmaes,fcmaes,stopped,-1828994,718.504,3529153947,0,2026-11-12T01:15:01Z,16,6,True,True,5726.4
+small-graph,small,cuda_torso,Spacekangaroos,slice-done,-1829669,60.0,821070848,0,2026-11-12T14:21:58Z,15,6,True,True,10264.4
+medium-graph,medium,ea1,EA-1 MEMETIC-PERM,stopped,-1718836,718.481,20432519794,0,2026-11-15T22:47:11Z,249,6,True,True,5726.4
+medium-graph,medium,ea2,EA-2 TORSO-QD,stopped,-1657507,718.467,18151207183,0,2026-11-11T17:21:25Z,247,7,True,True,5726.4
+medium-graph,medium,nsga2,EA-3 NSGA-II,stopped,-1716853,718.464,871879700,0,2026-11-15T20:15:01Z,265,6,True,True,5726.4
+medium-graph,medium,ne1,NE-1 ANE,stopped,-1742147,718.515,153703600,0,2026-11-14T22:03:47Z,231,2,True,True,5726.4
+medium-graph,medium,ne2,NE-2 AQD-NE,stopped,-1746819,718.487,132896498,0,2026-11-15T18:04:01Z,228,1,True,True,5726.4
+medium-graph,medium,hri,Team HRI,stopped,-1718351,718.468,1095099595,0,2026-11-11T13:39:18Z,261,6,True,True,5726.4
+medium-graph,medium,hc,Hill Climbing,stopped,-1645346,718.52,8734388821,0,2026-11-14T01:18:39Z,263,8,True,True,5726.4
+medium-graph,medium,fcmaes,fcmaes,stopped,-1722852,718.499,858954631,0,2026-11-15T12:16:25Z,250,6,True,True,5726.4
+medium-graph,medium,cuda_torso,Spacekangaroos,slice-done,-1726026,60.004,13164544,0,2026-11-13T07:04:15Z,257,5,True,True,9544.1
+large-graph,large,ea1,EA-1 MEMETIC-PERM,stopped,-5414791,718.442,5838914805,0,2026-11-13T10:02:08Z,499,5,True,True,5726.4
+large-graph,large,ea2,EA-2 TORSO-QD,stopped,-5479352,718.462,6685481152,0,2026-11-12T22:44:29Z,499,3,True,True,5726.4
+large-graph,large,nsga2,EA-3 NSGA-II,stopped,-5429075,718.463,379401900,0,2026-11-15T20:48:22Z,499,5,True,True,5726.4
+large-graph,large,ne1,NE-1 ANE,stopped,-5495953,718.484,58553312,0,2026-11-14T18:06:41Z,499,1,True,True,5726.3
+large-graph,large,ne2,NE-2 AQD-NE,stopped,-5495408,718.501,53972429,0,2026-11-12T18:25:49Z,499,1,True,True,5726.4
+large-graph,large,hri,Team HRI,stopped,-5449158,718.452,426838285,0,2026-11-13T19:07:28Z,499,4,True,True,5726.4
+large-graph,large,hc,Hill Climbing,stopped,-5024689,718.541,2499658770,0,2026-11-14T19:18:53Z,499,6,True,True,5726.4
+large-graph,large,fcmaes,fcmaes,stopped,-5455124,718.5,308253656,0,2026-11-12T05:49:10Z,499,4,True,True,5726.4
+large-graph,large,cuda_torso,Spacekangaroos,slice-done,-5452835,60.001,91616256,0,2026-11-13T18:04:38Z,499,4,True,True,8823.8
+synth-1,small,ea1,EA-1 MEMETIC-PERM,slice-done,-1823710,24.0,1839791076,0,2026-11-15T08:34:51Z,14,,True,True,6570.6
+synth-1,small,ea2,EA-2 TORSO-QD,slice-done,-1819748,24.0,981355491,0,2026-11-15T08:24:53Z,17,,True,True,6570.6
+synth-1,small,nsga2,EA-3 NSGA-II,slice-done,-1820422,24.0,82392100,0,2026-11-15T08:54:52Z,16,,True,True,6570.6
+synth-1,small,ne1,NE-1 ANE,slice-done,-1828123,24.0,17490020,0,2026-11-15T08:15:33Z,10,,True,True,6570.7
+synth-1,small,ne2,NE-2 AQD-NE,slice-done,-1827387,24.0,10681411,0,2026-11-15T08:14:52Z,11,,True,True,6570.6
+synth-1,small,hri,Team HRI,slice-done,-1823097,24.0,255054999,0,2026-11-15T08:14:51Z,15,,True,True,6570.6
+synth-1,small,hc,Hill Climbing,slice-done,-1821958,24.0,723836654,0,2026-11-15T07:54:51Z,15,,True,True,6570.6
+synth-1,small,fcmaes,fcmaes,slice-done,-1820060,24.0,148343241,0,2026-11-15T12:35:03Z,20,,True,True,6330.4
+synth-1,small,cuda_torso,Spacekangaroos,slice-done,-1819900,20.0,158764032,0,2026-11-13T23:12:20Z,22,,True,True,8583.6
+synth-2,small,ea1,EA-1 MEMETIC-PERM,slice-done,-1823082,24.0,1858239305,0,2026-11-15T12:15:03Z,14,,True,True,6330.4
+synth-2,small,ea2,EA-2 TORSO-QD,slice-done,-1820910,24.0,984308261,0,2026-11-15T12:55:04Z,16,,True,True,6330.4
+synth-2,small,nsga2,EA-3 NSGA-II,slice-done,-1820163,24.0,79815300,0,2026-11-15T12:55:04Z,16,,True,True,6330.4
+synth-2,small,ne1,NE-1 ANE,slice-done,-1827439,24.001,18132308,0,2026-11-15T10:15:17Z,11,,True,True,6330.5
+synth-2,small,ne2,NE-2 AQD-NE,slice-done,-1827810,24.0,11742633,0,2026-11-15T12:25:03Z,11,,True,True,6330.4
+synth-2,small,hri,Team HRI,slice-done,-1822722,24.0,257230638,0,2026-11-15T12:05:03Z,15,,True,True,6330.4
+synth-2,small,hc,Hill Climbing,slice-done,-1821813,24.0,724186193,0,2026-11-09T19:08:53Z,15,,True,True,6090.2
+synth-2,small,fcmaes,fcmaes,slice-done,-1819171,24.0,147629530,0,2026-11-15T13:35:14Z,21,,True,True,6090.2
+synth-2,small,cuda_torso,Spacekangaroos,slice-done,-1819786,20.0,192013312,0,2026-11-14T03:22:08Z,22,,True,True,8343.4
+synth-3,small,ea1,EA-1 MEMETIC-PERM,slice-done,-1822791,24.0,1791584094,0,2026-10-23T04:35:12Z,14,,True,True,6090.2
+synth-3,small,ea2,EA-2 TORSO-QD,slice-done,-1821896,24.0,974055395,0,2026-11-15T16:55:15Z,15,,True,True,6090.2
+synth-3,small,nsga2,EA-3 NSGA-II,slice-done,-1820262,24.0,82018800,0,2026-11-15T16:25:15Z,16,,True,True,6090.2
+synth-3,small,ne1,NE-1 ANE,slice-done,-1827879,24.0,18176576,0,2026-11-09T18:49:16Z,11,,True,True,6090.1
+synth-3,small,ne2,NE-2 AQD-NE,slice-done,-1827763,24.0,11911061,0,2026-11-15T14:35:24Z,12,,True,True,6090.1
+synth-3,small,hri,Team HRI,slice-done,-1822717,24.0,260064085,0,2026-11-15T19:55:25Z,15,,True,True,5850.1
+synth-3,small,hc,Hill Climbing,slice-done,-1822742,24.0,718965475,0,2026-11-09T21:18:59Z,14,,True,True,5850.1
+synth-3,small,fcmaes,fcmaes,slice-done,-1819145,24.0,148124281,0,2026-11-15T19:35:26Z,20,,True,True,5850.1
+synth-3,small,cuda_torso,Spacekangaroos,slice-done,-1818991,20.0,169583616,0,2026-11-14T07:22:20Z,22,,True,True,8103.2
+synth-4,medium,ea1,EA-1 MEMETIC-PERM,slice-done,-1646836,24.0,587347568,0,2026-11-15T18:05:26Z,295,,True,True,5850.0
+synth-4,medium,ea2,EA-2 TORSO-QD,slice-done,-1580287,24.0,452339544,0,2026-11-15T20:55:28Z,315,,True,True,5850.0
+synth-4,medium,nsga2,EA-3 NSGA-II,slice-done,-1638721,24.0,28864200,0,2026-11-15T20:55:39Z,317,,True,True,5849.9
+synth-4,medium,ne1,NE-1 ANE,slice-done,-1662848,24.005,4542140,0,2026-11-15T18:56:38Z,285,,True,True,5850.0
+synth-4,medium,ne2,NE-2 AQD-NE,stopped,-1667065,22.057,3530067,0,2026-11-15T22:35:38Z,292,,True,True,5726.4
+synth-4,medium,hri,Team HRI,stopped,-1641585,22.057,31996869,0,2026-11-10T01:19:11Z,314,,True,True,5726.4
+synth-4,medium,hc,Hill Climbing,stopped,-1575411,22.058,215399711,0,2026-11-15T21:55:37Z,311,,True,True,5726.4
+synth-4,medium,fcmaes,fcmaes,stopped,-1637103,22.058,22139083,0,2026-11-10T04:19:18Z,310,,True,True,5726.4
+synth-4,medium,cuda_torso,Spacekangaroos,slice-done,-1643811,20.002,2960384,0,2026-11-14T11:22:36Z,326,,True,True,7863.0
+synth-5,medium,ea1,EA-1 MEMETIC-PERM,stopped,-1644054,22.057,556111715,0,2026-11-15T22:45:37Z,299,,True,True,5726.4
+synth-5,medium,ea2,EA-2 TORSO-QD,stopped,-1591354,22.058,420970428,0,2026-11-15T22:59:09Z,307,,True,True,5726.4
+synth-5,medium,nsga2,EA-3 NSGA-II,stopped,-1640615,22.055,25823300,0,2026-11-15T22:59:09Z,316,,True,True,5726.4
+synth-5,medium,ne1,NE-1 ANE,slice-done,-1662888,20.0,3894904,0,2026-11-10T05:49:43Z,285,,True,True,13776.0
+synth-5,medium,ne2,NE-2 AQD-NE,slice-done,-1662225,20.0,3402142,0,2026-11-10T08:19:31Z,295,,True,True,13775.9
+synth-5,medium,hri,Team HRI,slice-done,-1642193,20.0,28552952,0,2026-11-10T08:39:31Z,315,,True,True,13775.9
+synth-5,medium,hc,Hill Climbing,slice-done,-1577460,20.0,197226845,0,2026-11-10T07:19:30Z,312,,True,True,13776.0
+synth-5,medium,fcmaes,fcmaes,slice-done,-1636587,20.0,20309747,0,2026-11-10T06:29:30Z,309,,True,True,13776.0
+synth-5,medium,cuda_torso,Spacekangaroos,slice-done,-1642202,20.001,2716672,0,2026-11-14T15:22:44Z,339,,True,True,7622.8
+synth-6,large,ea1,EA-1 MEMETIC-PERM,slice-done,-5366675,20.0,149122133,0,2026-11-10T08:39:32Z,499,,True,True,13776.0
+synth-6,large,ea2,EA-2 TORSO-QD,slice-done,-5398568,20.0,164956063,0,2026-11-10T08:19:56Z,499,,True,True,13775.7
+synth-6,large,nsga2,EA-3 NSGA-II,slice-done,-5358523,20.0,9115200,0,2026-11-10T12:49:49Z,499,,True,True,13535.8
+synth-6,large,ne1,NE-1 ANE,slice-done,-5417209,20.0,1629904,0,2026-11-10T12:13:23Z,499,,True,True,13536.4
+synth-6,large,ne2,NE-2 AQD-NE,slice-done,-5417254,20.0,1473019,0,2026-11-10T12:19:47Z,499,,True,True,13535.8
+synth-6,large,hri,Team HRI,slice-done,-5353569,20.0,11806744,0,2026-11-10T10:39:43Z,499,,True,True,13535.8
+synth-6,large,hc,Hill Climbing,slice-done,-4808314,20.0,66755109,0,2026-11-10T10:39:44Z,499,,True,True,13535.8
+synth-6,large,fcmaes,fcmaes,slice-done,-5398123,20.0,8195105,0,2026-11-10T09:29:55Z,499,,True,True,13535.6
+synth-6,large,cuda_torso,Spacekangaroos,slice-done,-5387523,20.007,29735936,0,2026-11-14T19:02:21Z,499,,True,True,7381.8
+synth-7,large,ea1,EA-1 MEMETIC-PERM,slice-done,-5350131,20.0,147725855,0,2026-11-10T11:00:03Z,499,,True,True,13535.5
+synth-7,large,ea2,EA-2 TORSO-QD,slice-done,-5393939,20.0,170286658,0,2026-11-10T16:49:19Z,499,,True,True,13296.2
+synth-7,large,nsga2,EA-3 NSGA-II,slice-done,-5356858,20.0,9365300,0,2026-11-10T16:50:01Z,499,,True,True,13295.6
+synth-7,large,ne1,NE-1 ANE,slice-done,-5425246,20.001,1793352,0,2026-11-10T14:43:03Z,499,,True,True,13295.6
+synth-7,large,ne2,NE-2 AQD-NE,slice-done,-5427710,20.0,1424873,0,2026-11-10T15:29:58Z,499,,True,True,13295.6
+synth-7,large,hri,Team HRI,slice-done,-5364201,20.0,11675273,0,2026-11-10T16:39:58Z,499,,True,True,13295.6
+synth-7,large,hc,Hill Climbing,slice-done,-4802096,20.0,66798713,0,2026-11-04T17:41:15Z,499,,True,True,13295.5
+synth-7,large,fcmaes,fcmaes,slice-done,-5404777,20.0,8273713,0,2026-11-10T16:30:18Z,499,,True,True,13295.3
+synth-7,large,cuda_torso,Spacekangaroos,slice-done,-5396512,20.004,3874816,0,2026-11-14T23:19:28Z,499,,True,True,7141.0
+synth-8,small,ea1,EA-1 MEMETIC-PERM,slice-done,-1823114,20.0,1503058465,0,2026-11-10T20:29:25Z,14,,True,True,13056.1
+synth-8,small,ea2,EA-2 TORSO-QD,slice-done,-1822021,20.0,811985889,0,2026-11-10T20:50:07Z,15,,True,True,13055.3
+synth-8,small,nsga2,EA-3 NSGA-II,slice-done,-1820280,20.0,67415900,0,2026-11-10T20:40:06Z,16,,True,True,13055.3
+synth-8,small,ne1,NE-1 ANE,slice-done,-1828273,20.0,14673788,0,2026-10-30T04:15:42Z,10,,True,True,13055.5
+synth-8,small,ne2,NE-2 AQD-NE,slice-done,-1827808,20.0,9697806,0,2026-11-10T17:40:05Z,11,,True,True,13055.4
+synth-8,small,hri,Team HRI,slice-done,-1824049,20.0,218698621,0,2026-11-04T21:21:12Z,14,,True,True,13055.3
+synth-8,small,hc,Hill Climbing,slice-done,-1822333,20.0,612075055,0,2026-11-10T17:30:25Z,15,,True,True,13055.1
+synth-8,small,fcmaes,fcmaes,slice-done,-1819586,20.0,123791739,0,2026-11-11T00:39:37Z,20,,True,True,12815.9
+synth-8,small,cuda_torso,Spacekangaroos,slice-done,-1818734,20.0,203710464,0,2026-11-15T03:15:03Z,21,,True,True,6900.9
+synth-9,small,ea1,EA-1 MEMETIC-PERM,slice-done,-1822869,20.0,1518726578,0,2026-11-11T00:40:07Z,14,,True,True,12815.4
+synth-9,small,ea2,EA-2 TORSO-QD,slice-done,-1822979,20.0,807356037,0,2026-10-30T05:23:26Z,14,,True,True,12815.2
+synth-9,small,nsga2,EA-3 NSGA-II,slice-done,-1820505,20.0,74838700,0,2026-11-11T00:40:18Z,16,,True,True,12815.2
+synth-9,small,ne1,NE-1 ANE,slice-done,-1828184,20.001,14726364,0,2026-10-30T06:34:37Z,10,,True,True,12815.2
+synth-9,small,ne2,NE-2 AQD-NE,slice-done,-1827722,20.0,10068637,0,2026-11-10T23:30:27Z,11,,True,True,12815.1
+synth-9,small,hri,Team HRI,slice-done,-1824445,20.0,217401053,0,2026-11-11T00:20:37Z,14,,True,True,12814.9
+synth-9,small,hc,Hill Climbing,slice-done,-1823364,20.0,600273014,0,2026-11-05T07:22:07Z,14,,True,True,12575.7
+synth-9,small,fcmaes,fcmaes,slice-done,-1818685,20.0,123566965,0,2026-11-05T08:43:36Z,20,,True,True,12575.2
+synth-9,small,cuda_torso,Spacekangaroos,slice-done,-1820298,20.0,167784448,0,2026-11-15T07:24:50Z,21,,True,True,6660.7
+synth-10,small,ea1,EA-1 MEMETIC-PERM,slice-done,-1823305,20.0,1512660079,0,2026-11-11T04:20:29Z,14,,True,True,12575.0
+synth-10,small,ea2,EA-2 TORSO-QD,slice-done,-1821804,20.0,792540499,0,2026-11-11T04:50:30Z,15,,True,True,12575.0
+synth-10,small,nsga2,EA-3 NSGA-II,slice-done,-1820268,20.0,66215900,0,2026-11-11T04:40:30Z,16,,True,True,12575.0
+synth-10,small,ne1,NE-1 ANE,slice-done,-1827974,20.001,15246960,0,2026-11-11T01:50:46Z,12,,True,True,12574.8
+synth-10,small,ne2,NE-2 AQD-NE,slice-done,-1827987,20.0,9570608,0,2026-11-11T04:40:50Z,11,,True,True,12574.7
+synth-10,small,hri,Team HRI,slice-done,-1823789,20.0,215932371,0,2026-11-11T08:30:00Z,14,,True,True,12335.5
+synth-10,small,hc,Hill Climbing,slice-done,-1822925,20.0,602433451,0,2026-11-11T07:00:30Z,14,,True,True,12335.0
+synth-10,small,fcmaes,fcmaes,slice-done,-1818979,20.0,122663415,0,2026-11-11T08:00:41Z,20,,True,True,12334.8
+synth-10,small,cuda_torso,Spacekangaroos,slice-done,-1819833,20.0,183285760,0,2026-11-15T11:15:24Z,20,,True,True,6420.6
+synth-11,small,ea1,EA-1 MEMETIC-PERM,slice-done,-1823030,20.0,1502471208,0,2026-11-11T07:30:40Z,14,,True,True,12334.8
+synth-11,small,ea2,EA-2 TORSO-QD,slice-done,-1820935,20.0,827470552,0,2026-11-11T06:20:41Z,16,,True,True,12334.8
+synth-11,small,nsga2,EA-3 NSGA-II,slice-done,-1820471,20.0,76583900,0,2026-11-11T08:50:51Z,16,,True,True,12334.7
+synth-11,small,ne1,NE-1 ANE,slice-done,-1828145,20.0,14875820,0,2026-11-11T07:51:51Z,11,,True,True,12334.5
+synth-11,small,ne2,NE-2 AQD-NE,slice-done,-1827973,20.0,10011628,0,2026-10-30T17:33:25Z,11,,True,True,12095.3
+synth-11,small,hri,Team HRI,slice-done,-1823421,20.0,211775895,0,2026-11-11T12:00:41Z,15,,True,True,12094.8
+synth-11,small,hc,Hill Climbing,slice-done,-1823039,20.0,606284001,0,2026-11-05T13:11:51Z,14,,True,True,12094.6
+synth-11,small,fcmaes,fcmaes,slice-done,-1820003,20.0,123388397,0,2026-11-11T09:30:52Z,20,,True,True,12094.6
+synth-11,small,cuda_torso,Spacekangaroos,slice-done,-1818793,20.0,175654912,0,2026-11-15T15:25:13Z,22,,True,True,6180.4
+synth-12,small,ea1,EA-1 MEMETIC-PERM,slice-done,-1823026,20.0,1537976168,0,2026-11-11T11:50:52Z,14,,True,True,12094.6
+synth-12,small,ea2,EA-2 TORSO-QD,slice-done,-1821925,20.0,803508616,0,2026-11-11T12:11:03Z,15,,True,True,12094.5
+synth-12,small,nsga2,EA-3 NSGA-II,slice-done,-1821748,20.0,71781000,0,2026-11-11T12:41:12Z,15,,True,True,12094.3
+synth-12,small,ne1,NE-1 ANE,slice-done,-1828295,20.001,14733392,0,2026-11-05T17:31:43Z,10,,True,True,11855.0
+synth-12,small,ne2,NE-2 AQD-NE,slice-done,-1827725,20.0,9859691,0,2026-11-05T17:42:20Z,12,,True,True,11854.6
+synth-12,small,hri,Team HRI,slice-done,-1823930,20.0,213527197,0,2026-11-11T16:11:04Z,14,,True,True,11854.4
+synth-12,small,hc,Hill Climbing,slice-done,-1822015,20.0,599344659,0,2026-11-11T16:31:04Z,15,,True,True,11854.4
+synth-12,small,fcmaes,fcmaes,slice-done,-1818753,20.0,123486589,0,2026-11-11T15:21:04Z,20,,True,True,11854.4
+synth-12,small,cuda_torso,Spacekangaroos,slice-done,-1819491,20.0,180812800,0,2026-11-15T19:16:06Z,21,,True,True,5940.1
+synth-13,small,ea1,EA-1 MEMETIC-PERM,slice-done,-1823836,20.0,1536834563,0,2026-11-11T16:41:14Z,14,,True,True,11854.3
+synth-13,small,ea2,EA-2 TORSO-QD,slice-done,-1819806,20.0,816328799,0,2026-11-11T16:41:26Z,17,,True,True,11854.1
+synth-13,small,nsga2,EA-3 NSGA-II,slice-done,-1821699,20.0,72419400,0,2026-11-11T20:40:36Z,15,,True,True,11614.9
+synth-13,small,ne1,NE-1 ANE,slice-done,-1828182,20.001,15096156,0,2026-11-11T17:21:07Z,11,,True,True,11614.4
+synth-13,small,ne2,NE-2 AQD-NE,slice-done,-1827569,20.0,9329125,0,2026-11-11T20:51:17Z,12,,True,True,11614.2
+synth-13,small,hri,Team HRI,slice-done,-1822845,20.0,213569515,0,2026-11-11T19:31:16Z,15,,True,True,11614.2
+synth-13,small,hc,Hill Climbing,slice-done,-1821762,20.0,600593118,0,2026-11-05T23:13:37Z,15,,True,True,11614.2
+synth-13,small,fcmaes,fcmaes,slice-done,-1818608,20.0,121788782,0,2026-11-11T20:31:27Z,21,,True,True,11614.1
+synth-13,small,cuda_torso,Spacekangaroos,stopped,-1820085,19.56,165576704,0,2026-11-15T22:45:57Z,20,,True,True,5726.4
+synth-14,small,ea1,EA-1 MEMETIC-PERM,slice-done,-1823136,20.0,1515151857,0,2026-11-11T20:21:36Z,14,,True,True,11613.9
+synth-14,small,ea2,EA-2 TORSO-QD,slice-done,-1821004,20.0,823714830,0,2026-11-11T23:20:48Z,16,,True,True,11374.7
+synth-14,small,nsga2,EA-3 NSGA-II,slice-done,-1821545,20.0,66443800,0,2026-11-12T00:21:19Z,15,,True,True,11374.2
+synth-14,small,ne1,NE-1 ANE,slice-done,-1828176,20.0,15169904,0,2026-11-11T22:11:33Z,10,,True,True,11374.0
+synth-14,small,ne2,NE-2 AQD-NE,slice-done,-1827862,20.0,10429027,0,2026-11-11T21:31:28Z,11,,True,True,11374.0
+synth-14,small,hri,Team HRI,slice-done,-1823632,20.0,218479630,0,2026-11-11T23:31:27Z,14,,True,True,11374.0
+synth-14,small,hc,Hill Climbing,slice-done,-1823054,20.0,605894328,0,2026-11-11T22:41:37Z,14,,True,True,11373.9
+synth-14,small,fcmaes,fcmaes,slice-done,-1819229,20.0,123415274,0,2026-11-12T00:41:48Z,19,,True,True,11373.7
+synth-14,small,cuda_torso,Spacekangaroos,slice-done,-1819584,16.0,120565760,0,2026-11-09T15:14:28Z,22,,True,True,14831.1
+synth-15,medium,ea1,EA-1 MEMETIC-PERM,slice-done,-1643487,20.0,488673076,0,2026-11-12T04:50:59Z,297,,True,True,11134.5
+synth-15,medium,ea2,EA-2 TORSO-QD,slice-done,-1587261,20.0,414951907,0,2026-11-12T03:31:31Z,307,,True,True,11134.0
+synth-15,medium,nsga2,EA-3 NSGA-II,slice-done,-1636327,20.0,23844000,0,2026-11-12T04:51:43Z,314,,True,True,11133.8
+synth-15,medium,ne1,NE-1 ANE,slice-done,-1658879,20.0,3465124,0,2026-11-12T04:03:57Z,290,,True,True,11133.9
+synth-15,medium,ne2,NE-2 AQD-NE,slice-done,-1661288,20.0,3316139,0,2026-11-12T04:31:43Z,299,,True,True,11133.8
+synth-15,medium,hri,Team HRI,slice-done,-1644863,20.0,28374030,0,2026-11-12T01:11:37Z,306,,True,True,11133.7
+synth-15,medium,hc,Hill Climbing,slice-done,-1583812,20.0,212070154,0,2026-11-12T01:21:53Z,306,,True,True,11133.5
+synth-15,medium,fcmaes,fcmaes,slice-done,-1644139,20.0,20487720,0,2026-11-12T07:41:11Z,304,,True,True,10894.3
+synth-15,medium,cuda_torso,Spacekangaroos,slice-done,-1623062,16.005,2305024,0,2026-11-09T19:08:20Z,327,,True,True,14590.7
+synth-16,medium,ea1,EA-1 MEMETIC-PERM,slice-done,-1640604,20.0,484842219,0,2026-11-12T08:11:41Z,305,,True,True,10893.8
+synth-16,medium,ea2,EA-2 TORSO-QD,slice-done,-1574093,20.0,337935677,0,2026-11-12T08:51:52Z,317,,True,True,10893.7
+synth-16,medium,nsga2,EA-3 NSGA-II,slice-done,-1636276,20.0,23262200,0,2026-11-12T08:51:54Z,315,,True,True,10893.6
+synth-16,medium,ne1,NE-1 ANE,slice-done,-1654603,20.0,3421016,0,2026-11-12T07:24:49Z,295,,True,True,10893.6
+synth-16,medium,ne2,NE-2 AQD-NE,slice-done,-1661274,20.0,3339290,0,2026-11-12T08:32:03Z,299,,True,True,10893.5
+synth-16,medium,hri,Team HRI,slice-done,-1640029,20.0,28649406,0,2026-11-12T08:22:11Z,315,,True,True,10893.3
+synth-16,medium,hc,Hill Climbing,slice-done,-1577060,20.0,191834850,0,2026-11-12T12:41:24Z,311,,True,True,10654.1
+synth-16,medium,fcmaes,fcmaes,slice-done,-1631113,20.0,20088288,0,2026-11-12T11:31:53Z,309,,True,True,10653.6
+synth-16,medium,cuda_torso,Spacekangaroos,slice-done,-1638189,16.003,2199552,0,2026-11-09T22:06:39Z,339,,True,True,14350.5
+synth-17,medium,ea1,EA-1 MEMETIC-PERM,slice-done,-1644045,20.0,493500924,0,2026-11-12T12:52:03Z,298,,True,True,10653.4
+synth-17,medium,ea2,EA-2 TORSO-QD,slice-done,-1651740,20.0,477975578,0,2026-11-12T12:52:05Z,303,,True,True,10653.4
+synth-17,medium,nsga2,EA-3 NSGA-II,slice-done,-1640736,20.0,23942000,0,2026-11-12T12:52:06Z,317,,True,True,10653.4
+synth-17,medium,ne1,NE-1 ANE,slice-done,-1663353,20.005,3784572,0,2026-11-12T09:12:36Z,289,,True,True,10653.1
+synth-17,medium,ne2,NE-2 AQD-NE,slice-done,-1663124,20.0,3343659,0,2026-11-12T12:42:25Z,301,,True,True,10653.1
+synth-17,medium,hri,Team HRI,slice-done,-1640155,20.0,28527837,0,2026-11-12T15:31:35Z,318,,True,True,10413.9
+synth-17,medium,hc,Hill Climbing,slice-done,-1570263,20.0,206412135,0,2026-11-12T16:12:06Z,317,,True,True,10413.4
+synth-17,medium,fcmaes,fcmaes,slice-done,-1646042,20.0,19560268,0,2026-11-12T16:52:15Z,310,,True,True,10413.2
+synth-17,medium,cuda_torso,Spacekangaroos,slice-done,-1643003,16.004,2251776,0,2026-11-10T02:51:54Z,338,,True,True,14110.4
+synth-18,medium,ea1,EA-1 MEMETIC-PERM,slice-done,-1635087,20.0,479952545,0,2026-11-12T16:22:15Z,307,,True,True,10413.2
+synth-18,medium,ea2,EA-2 TORSO-QD,slice-done,-1647213,20.0,485370521,0,2026-11-12T16:52:17Z,310,,True,True,10413.2
+synth-18,medium,nsga2,EA-3 NSGA-II,slice-done,-1636989,20.0,22828000,0,2026-11-12T16:52:38Z,323,,True,True,10412.9
+synth-18,medium,ne1,NE-1 ANE,slice-done,-1660361,20.0,3793624,0,2026-11-12T15:13:57Z,286,,True,True,10413.3
+synth-18,medium,ne2,NE-2 AQD-NE,slice-done,-1663588,20.0,3386727,0,2026-11-12T20:41:50Z,293,,True,True,10173.7
+synth-18,medium,hri,Team HRI,slice-done,-1641099,20.0,28180753,0,2026-11-12T20:42:18Z,319,,True,True,10173.2
+synth-18,medium,hc,Hill Climbing,slice-done,-1570654,20.0,190648846,0,2026-11-12T20:12:27Z,318,,True,True,10173.1
+synth-18,medium,fcmaes,fcmaes,slice-done,-1631327,20.0,19884866,0,2026-11-12T19:52:27Z,310,,True,True,10173.1
+synth-18,medium,cuda_torso,Spacekangaroos,slice-done,-1618846,16.001,2162688,0,2026-11-10T07:11:09Z,339,,True,True,13870.4
+synth-19,medium,ea1,EA-1 MEMETIC-PERM,slice-done,-1639049,20.0,514612631,0,2026-11-12T20:52:27Z,303,,True,True,10173.1
+synth-19,medium,ea2,EA-2 TORSO-QD,slice-done,-1589581,20.0,414806670,0,2026-11-12T20:12:29Z,305,,True,True,10173.0
+synth-19,medium,nsga2,EA-3 NSGA-II,slice-done,-1634612,20.0,23681400,0,2026-11-12T20:52:50Z,313,,True,True,10172.7
+synth-19,medium,ne1,NE-1 ANE,slice-done,-1661722,20.002,3551176,0,2026-11-13T00:52:10Z,289,,True,True,9933.4
+synth-19,medium,ne2,NE-2 AQD-NE,slice-done,-1662255,20.0,3215388,0,2026-11-13T00:52:32Z,299,,True,True,9933.0
+synth-19,medium,hri,Team HRI,slice-done,-1643637,20.0,28174975,0,2026-11-12T23:32:40Z,311,,True,True,9932.8
+synth-19,medium,hc,Hill Climbing,slice-done,-1572974,20.0,206897757,0,2026-11-12T23:42:39Z,312,,True,True,9932.8
+synth-19,medium,fcmaes,fcmaes,slice-done,-1646897,20.0,19926941,0,2026-11-13T00:32:40Z,303,,True,True,9932.8
+synth-19,medium,cuda_torso,Spacekangaroos,slice-done,-1636708,16.005,2129920,0,2026-11-10T11:15:19Z,351,,True,True,13630.3
+synth-20,medium,ea1,EA-1 MEMETIC-PERM,slice-done,-1642863,20.0,490515780,0,2026-11-13T00:32:39Z,304,,True,True,9932.8
+synth-20,medium,ea2,EA-2 TORSO-QD,slice-done,-1572510,20.0,372177686,0,2026-11-13T00:53:00Z,320,,True,True,9932.5
+synth-20,medium,nsga2,EA-3 NSGA-II,slice-done,-1640276,20.0,23505500,0,2026-11-13T04:52:14Z,321,,True,True,9693.3
+synth-20,medium,ne1,NE-1 ANE,slice-done,-1659837,20.007,3764084,0,2026-11-13T01:23:41Z,289,,True,True,9692.5
+synth-20,medium,ne2,NE-2 AQD-NE,slice-done,-1660222,20.0,3262719,0,2026-11-13T04:52:55Z,300,,True,True,9692.6
+synth-20,medium,hri,Team HRI,slice-done,-1636855,20.0,28126287,0,2026-11-13T02:12:52Z,318,,True,True,9692.6
+synth-20,medium,hc,Hill Climbing,slice-done,-1576316,20.0,193165256,0,2026-11-07T07:45:19Z,317,,True,True,9692.6
+synth-20,medium,fcmaes,fcmaes,slice-done,-1631532,20.0,19917540,0,2026-11-13T03:42:52Z,306,,True,True,9692.6
+synth-20,medium,cuda_torso,Spacekangaroos,slice-done,-1628632,16.002,2401280,0,2026-11-10T15:15:35Z,320,,True,True,13390.0
+synth-21,medium,ea1,EA-1 MEMETIC-PERM,slice-done,-1644138,20.0,488929141,0,2026-11-13T04:53:12Z,295,,True,True,9692.3
+synth-21,medium,ea2,EA-2 TORSO-QD,slice-done,-1642798,20.0,459875387,0,2026-11-13T08:52:25Z,311,,True,True,9453.1
+synth-21,medium,nsga2,EA-3 NSGA-II,slice-done,-1636404,20.0,23497800,0,2026-11-13T08:53:11Z,313,,True,True,9452.4
+synth-21,medium,ne1,NE-1 ANE,slice-done,-1667186,20.0,3899784,0,2026-11-13T07:14:27Z,282,,True,True,9452.5
+synth-21,medium,ne2,NE-2 AQD-NE,slice-done,-1669781,20.0,3326156,0,2026-11-13T08:23:06Z,289,,True,True,9452.4
+synth-21,medium,hri,Team HRI,slice-done,-1643829,20.0,28306757,0,2026-11-13T08:53:05Z,312,,True,True,9452.4
+synth-21,medium,hc,Hill Climbing,slice-done,-1581716,20.0,198776079,0,2026-11-13T08:53:14Z,310,,True,True,9452.3
+synth-21,medium,fcmaes,fcmaes,slice-done,-1634359,20.0,20300839,0,2026-11-13T08:53:24Z,303,,True,True,9452.1
+synth-21,medium,cuda_torso,Spacekangaroos,slice-done,-1642409,16.001,2203648,0,2026-11-10T19:15:27Z,333,,True,True,13150.1
+synth-22,medium,ea1,EA-1 MEMETIC-PERM,slice-done,-1644422,20.0,500707453,0,2026-11-13T12:52:35Z,300,,True,True,9212.9
+synth-22,medium,ea2,EA-2 TORSO-QD,slice-done,-1586571,20.0,328097156,0,2026-11-13T10:33:15Z,307,,True,True,9212.2
+synth-22,medium,nsga2,EA-3 NSGA-II,slice-done,-1636208,20.0,23523900,0,2026-11-13T12:53:18Z,316,,True,True,9212.2
+synth-22,medium,ne1,NE-1 ANE,slice-done,-1662069,20.0,3666236,0,2026-11-13T12:15:54Z,285,,True,True,9212.3
+synth-22,medium,ne2,NE-2 AQD-NE,slice-done,-1664203,20.0,3264327,0,2026-11-13T12:53:19Z,296,,True,True,9212.2
+synth-22,medium,hri,Team HRI,slice-done,-1641255,20.0,27944955,0,2026-11-13T12:03:26Z,308,,True,True,9212.1
+synth-22,medium,hc,Hill Climbing,slice-done,-1573255,20.0,210522951,0,2026-11-13T12:43:36Z,312,,True,True,9211.9
+synth-22,medium,fcmaes,fcmaes,slice-done,-1639304,20.0,20010802,0,2026-11-13T16:52:47Z,306,,True,True,8972.7
+synth-22,medium,cuda_torso,Spacekangaroos,slice-done,-1626459,16.005,2296832,0,2026-11-10T22:51:21Z,326,,True,True,12910.0
+synth-23,large,ea1,EA-1 MEMETIC-PERM,slice-done,-5357641,20.0,150500598,0,2026-11-13T16:53:29Z,499,,True,True,8972.0
+synth-23,large,ea2,EA-2 TORSO-QD,slice-done,-5379043,20.0,165313626,0,2026-11-13T16:53:34Z,499,,True,True,8972.0
+synth-23,large,nsga2,EA-3 NSGA-II,slice-done,-5346759,20.0,9461400,0,2026-11-13T16:53:35Z,499,,True,True,8972.0
+synth-23,large,ne1,NE-1 ANE,slice-done,-5418649,20.011,1728736,0,2026-11-13T14:24:50Z,499,,True,True,8971.4
+synth-23,large,ne2,NE-2 AQD-NE,slice-done,-5427890,20.0,1484712,0,2026-11-13T16:33:43Z,499,,True,True,8971.9
+synth-23,large,hri,Team HRI,slice-done,-5377654,20.0,11865489,0,2026-11-13T16:33:51Z,499,,True,True,8971.7
+synth-23,large,hc,Hill Climbing,slice-done,-4806250,20.0,67005519,0,2026-11-13T19:53:01Z,499,,True,True,8732.6
+synth-23,large,fcmaes,fcmaes,slice-done,-5400377,20.0,8134721,0,2026-11-08T00:16:07Z,499,,True,True,8731.9
+synth-23,large,cuda_torso,Spacekangaroos,slice-done,-5387842,16.006,14133248,0,2026-11-11T03:13:06Z,499,,True,True,12669.6
+synth-24,large,ea1,EA-1 MEMETIC-PERM,slice-done,-5345673,20.0,152677069,0,2026-11-13T19:43:39Z,499,,True,True,8731.8
+synth-24,large,ea2,EA-2 TORSO-QD,slice-done,-5398791,20.0,161706622,0,2026-11-13T20:53:54Z,499,,True,True,8731.7
+synth-24,large,nsga2,EA-3 NSGA-II,slice-done,-5302775,20.0,8904400,0,2026-11-13T20:53:55Z,499,,True,True,8731.7
+synth-24,large,ne1,NE-1 ANE,slice-done,-5407563,20.001,1808720,0,2026-11-08T00:28:46Z,499,,True,True,8732.2
+synth-24,large,ne2,NE-2 AQD-NE,slice-done,-5421639,20.0,1431536,0,2026-11-13T20:04:23Z,499,,True,True,8731.2
+synth-24,large,hri,Team HRI,slice-done,-5360078,20.0,11766108,0,2026-11-14T00:23:11Z,499,,True,True,8492.3
+synth-24,large,hc,Hill Climbing,slice-done,-4809947,20.0,66500325,0,2026-11-02T08:38:26Z,499,,True,True,8492.0
+synth-24,large,fcmaes,fcmaes,slice-done,-5405462,20.0,8197400,0,2026-11-14T00:33:53Z,499,,True,True,8491.7
+synth-24,large,cuda_torso,Spacekangaroos,"slice-done, no valid ordering yet",,,,,,,,,,
+synth-25,large,ea1,EA-1 MEMETIC-PERM,slice-done,-5365495,20.0,150544341,0,2026-11-14T00:33:50Z,499,,True,True,8491.7
+synth-25,large,ea2,EA-2 TORSO-QD,slice-done,-5402260,20.0,165853359,0,2026-11-14T00:54:05Z,499,,True,True,8491.5
+synth-25,large,nsga2,EA-3 NSGA-II,slice-done,-5334903,20.0,8971400,0,2026-11-14T00:54:07Z,499,,True,True,8491.5
+synth-25,large,ne1,NE-1 ANE,slice-done,-5414254,20.001,1811564,0,2026-11-08T01:37:34Z,499,,True,True,8491.4
+synth-25,large,ne2,NE-2 AQD-NE,slice-done,-5430016,20.0,1457100,0,2026-11-14T03:53:29Z,499,,True,True,8252.2
+synth-25,large,hri,Team HRI,slice-done,-5352929,20.0,11803732,0,2026-11-14T04:13:43Z,499,,True,True,8251.8
+synth-25,large,hc,Hill Climbing,slice-done,-4808438,20.0,67075132,0,2026-11-14T03:24:04Z,499,,True,True,8251.5
+synth-25,large,fcmaes,fcmaes,slice-done,-5402748,20.0,8179040,0,2026-11-14T04:14:05Z,499,,True,True,8251.5
+synth-25,large,cuda_torso,Spacekangaroos,slice-done,-5398007,16.003,3567616,0,2026-11-11T11:16:59Z,499,,True,True,12188.6
+synth-26,large,ea1,EA-1 MEMETIC-PERM,slice-done,-5349995,20.0,148513024,0,2026-11-14T03:24:12Z,499,,True,True,8251.3
+synth-26,large,ea2,EA-2 TORSO-QD,slice-done,-5399656,20.0,168927894,0,2026-11-14T04:54:17Z,499,,True,True,8251.3
+synth-26,large,nsga2,EA-3 NSGA-II,slice-done,-5321020,20.0,9120400,0,2026-11-14T04:54:28Z,499,,True,True,8251.1
+synth-26,large,ne1,NE-1 ANE,slice-done,-5419219,20.012,1802520,0,2026-11-14T08:49:15Z,499,,True,True,8011.3
+synth-26,large,ne2,NE-2 AQD-NE,slice-done,-5418470,20.0,1393133,0,2026-11-14T08:53:57Z,499,,True,True,8011.6
+synth-26,large,hri,Team HRI,slice-done,-5341769,20.0,11899743,0,2026-11-14T08:44:16Z,499,,True,True,8011.3
+synth-26,large,hc,Hill Climbing,slice-done,-4802421,20.0,67084330,0,2026-11-02T15:48:30Z,499,,True,True,8011.3
+synth-26,large,fcmaes,fcmaes,slice-done,-5411308,20.0,8281703,0,2026-11-14T07:34:26Z,499,,True,True,8011.1
+synth-26,large,cuda_torso,Spacekangaroos,slice-done,-5409294,16.01,2324480,0,2026-11-11T15:17:58Z,499,,True,True,11947.6
+synth-27,large,ea1,EA-1 MEMETIC-PERM,slice-done,-5357115,20.0,150028695,0,2026-11-14T08:14:24Z,499,,True,True,8011.1
+synth-27,large,ea2,EA-2 TORSO-QD,slice-done,-5371000,20.0,166688433,0,2026-11-14T08:54:39Z,499,,True,True,8010.9
+synth-27,large,nsga2,EA-3 NSGA-II,slice-done,-5324254,20.0,9137600,0,2026-11-14T12:54:11Z,499,,True,True,7771.4
+synth-27,large,ne1,NE-1 ANE,slice-done,-5418960,20.002,1789592,0,2026-11-14T12:50:29Z,499,,True,True,7771.4
+synth-27,large,ne2,NE-2 AQD-NE,slice-done,-5416167,20.0,1385420,0,2026-11-14T11:34:29Z,499,,True,True,7771.1
+synth-27,large,hri,Team HRI,slice-done,-5360281,20.0,11949472,0,2026-11-14T11:54:26Z,499,,True,True,7771.1
+synth-27,large,hc,Hill Climbing,slice-done,-4802149,20.0,66965929,0,2026-11-14T10:44:36Z,499,,True,True,7770.9
+synth-27,large,fcmaes,fcmaes,slice-done,-5404685,20.0,8177187,0,2026-11-14T12:34:38Z,499,,True,True,7770.9
+synth-27,large,cuda_torso,Spacekangaroos,slice-done,-5405561,16.008,3361792,0,2026-11-11T19:14:02Z,499,,True,True,11706.7
+synth-28,large,ea1,EA-1 MEMETIC-PERM,slice-done,-5376906,20.0,152007231,0,2026-11-14T12:14:46Z,499,,True,True,7770.7
+synth-28,large,ea2,EA-2 TORSO-QD,slice-done,-5383124,20.0,166982351,0,2026-11-14T16:54:24Z,499,,True,True,7531.2
+synth-28,large,nsga2,EA-3 NSGA-II,slice-done,-5349084,20.0,9380000,0,2026-11-14T16:54:25Z,499,,True,True,7531.2
+synth-28,large,ne1,NE-1 ANE,slice-done,-5400256,20.001,1823244,0,2026-11-14T15:58:22Z,499,,True,True,7531.4
+synth-28,large,ne2,NE-2 AQD-NE,slice-done,-5424053,20.0,1459068,0,2026-11-14T16:54:41Z,499,,True,True,7530.9
+synth-28,large,hri,Team HRI,slice-done,-5360094,20.0,11792521,0,2026-11-14T15:34:49Z,499,,True,True,7530.7
+synth-28,large,hc,Hill Climbing,slice-done,-4803109,20.0,67329935,0,2026-11-08T19:47:05Z,499,,True,True,7530.7
+synth-28,large,fcmaes,fcmaes,slice-done,-5399977,20.0,8253585,0,2026-11-14T15:35:01Z,499,,True,True,7530.5
+synth-28,large,cuda_torso,Spacekangaroos,"slice-done, no valid ordering yet",,,,,,,,,,
+synth-29,large,ea1,EA-1 MEMETIC-PERM,slice-done,-5360909,20.0,147870291,0,2026-11-14T20:54:21Z,499,,True,True,7291.2
+synth-29,large,ea2,EA-2 TORSO-QD,slice-done,-5381497,20.0,164014565,0,2026-11-14T20:54:36Z,499,,True,True,7291.0
+synth-29,large,nsga2,EA-3 NSGA-II,slice-done,-5338169,20.0,9169200,0,2026-11-14T20:54:36Z,499,,True,True,7291.0
+synth-29,large,ne1,NE-1 ANE,slice-done,-5414979,20.0,1776528,0,2026-11-08T23:11:28Z,499,,True,True,7291.5
+synth-29,large,ne2,NE-2 AQD-NE,slice-done,-5417361,20.0,1366538,0,2026-11-14T19:25:03Z,499,,True,True,7290.5
+synth-29,large,hri,Team HRI,slice-done,-5360354,20.0,11689104,0,2026-11-09T00:28:02Z,499,,True,True,7290.5
+synth-29,large,hc,Hill Climbing,slice-done,-4797418,20.0,67021934,0,2026-11-03T02:39:10Z,499,,True,True,7290.4
+synth-29,large,fcmaes,fcmaes,slice-done,-5401037,20.0,8214604,0,2026-11-14T23:04:13Z,499,,True,True,7051.4
+synth-29,large,cuda_torso,Spacekangaroos,slice-done,-5389936,16.003,5543936,0,2026-11-12T03:16:57Z,499,,True,True,11225.2
+synth-30,large,ea1,EA-1 MEMETIC-PERM,slice-done,-5350644,20.0,151671906,0,2026-11-15T00:14:32Z,499,,True,True,7051.0
+synth-30,large,ea2,EA-2 TORSO-QD,slice-done,-5402741,20.0,166943381,0,2026-11-15T00:54:47Z,499,,True,True,7050.8
+synth-30,large,nsga2,EA-3 NSGA-II,slice-done,-5350871,20.0,9360100,0,2026-11-15T00:54:47Z,499,,True,True,7050.8
+synth-30,large,ne1,NE-1 ANE,slice-done,-5420444,20.001,1825016,0,2026-11-09T03:20:58Z,499,,True,True,7050.5
+synth-30,large,ne2,NE-2 AQD-NE,slice-done,-5427510,20.0,1449787,0,2026-11-15T00:35:15Z,499,,True,True,7050.3
+synth-30,large,hri,Team HRI,slice-done,-5351630,20.0,11820434,0,2026-11-14T23:55:22Z,499,,True,True,7050.1
+synth-30,large,hc,Hill Climbing,slice-done,-4803116,20.0,74129165,0,2026-11-15T04:24:24Z,499,,True,True,6811.2
+synth-30,large,fcmaes,fcmaes,slice-done,-5403334,20.0,9141767,0,2026-11-15T03:44:45Z,499,,True,True,6810.8
+synth-30,large,cuda_torso,Spacekangaroos,slice-done,-5395145,16.001,2459648,0,2026-11-12T07:21:01Z,499,,True,True,10984.6

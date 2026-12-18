@@ -5,8 +5,8 @@ hill climbing can be compared against them on the same instances with the
 same scoring.
 
 ```
-cuda-torso/        Spacekangaroos' winning entry, vendored as published
-neuroevo_cpu.py    CPU reimplementation of it  -> column "Spacekangaroos"
+cuda-torso/        Jake Forsey's entry (team jakeforsey), vendored as published
+neuroevo_cpu.py    CPU reimplementation of it  -> column "cuda-torso"
 hri_lns.py         Team HRI's LNS, from their paper  -> column "Team HRI"
 cmaes.py           the fast-cma-es approach  -> column "fast-cma-es"
 ```
@@ -17,10 +17,11 @@ one column per team.
 
 ---
 
-## cuda-torso — the winning entry
+## cuda-torso — Jake Forsey's entry
 
-GPU neuro-evolution, by the team that won the challenge.
-Upstream: <https://github.com/…/cuda-torso> (see `cuda-torso/README.md`).
+GPU neuroevolution by Jake Forsey (team jakeforsey on ESA's leaderboard). It is
+not the Spacekangaroos entry: Spacekangaroos published neither code nor a description.
+Upstream: <https://github.com/JakeForsey/cuda-torso> (see `cuda-torso/README.md`).
 
 **You cannot run this as-is on a laptop.** It needs an NVIDIA GPU, a CUDA
 kernel compiled from `libeval.cu`, PyTorch, SciPy, and it has the three
@@ -138,7 +139,7 @@ for the measurements.
 ## cmaes.py — fast-cma-es
 
 Treats the problem as continuous optimisation. Same decode as
-Spacekangaroos — `perm = argsort(features @ x)` — but the optimiser is a
+cuda-torso — `perm = argsort(features @ x)` — but the optimiser is a
 separable CMA-ES, which adapts a diagonal covariance model of where good
 weight vectors live instead of mutating elites. Ported from the main
 project's implementation. Needs numpy.

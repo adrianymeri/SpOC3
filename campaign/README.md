@@ -18,10 +18,15 @@ Nine methods are compared:
 | Team HRI | multi-objective LNS as in `hri_lns.py`, multi-start (`methods/baselines.py`) | baseline |
 | Hill Climbing | this group's AlbShkenca method, multi-start (`methods/baselines.py`) | baseline |
 | fcmaes | CMA-ES stand-in on static features (`methods/baselines.py`) | baseline |
-| Spacekangaroos | cuda-torso on the V100, as published (`gpu/cuda_torso.py`) | baseline |
+| cuda-torso | J. Forsey's cuda-torso on the V100, as published (`gpu/cuda_torso.py`) | baseline |
 
 How each one works, and every change made to a baseline, is written at the
 top of its file.
+
+Naming note: in the dashboard and in the result CSVs the cuda-torso column is
+still labelled "Spacekangaroos". That label is wrong (cuda-torso is Jake
+Forsey's entry; Spacekangaroos published no code) and is kept only so that
+result files from different snapshots stay comparable.
 
 cuda-torso starts from random policies, as published. On the large family
 none of its 1,024 starting policies gives a valid ordering (on medium-graph,

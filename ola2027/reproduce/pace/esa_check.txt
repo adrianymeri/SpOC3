@@ -1,0 +1,14 @@
+ok fc_medium-graph ordering: ESA [(259, 0), (258, 578), (257, 579)] pace_eval [(259, 0), (258, 578), (257, 579)]
+ok tamaki_medium-graph ordering: ESA [(253, 0), (252, 533), (251, 546)] pace_eval [(253, 0), (252, 533), (251, 546)]
+ok fc_small-graph ordering: ESA [(20, 0), (19, 993), (18, 994)] pace_eval [(20, 0), (19, 993), (18, 994)]
+ok tamaki_small-graph ordering: ESA [(15, 0), (14, 1307), (13, 1308)] pace_eval [(15, 0), (14, 1307), (13, 1308)]
+ok merged small-graph cuda_torso: 16 vectors, ESA -1829669, expected -1829669
+ok merged small-graph ea1: 16 vectors, ESA -1827076, expected -1827076
+ok merged small-graph ea2: 16 vectors, ESA -1827024, expected -1827024
+ok merged small-graph fcmaes: 16 vectors, ESA -1829106, expected -1829106
+ok merged small-graph hc: 16 vectors, ESA -1824533, expected -1824533
+ok merged small-graph hri: 16 vectors, ESA -1827106, expected -1827106
+ok merged small-graph ne1: 16 vectors, ESA -1829009, expected -1829009
+ok merged small-graph ne2: 16 vectors, ESA -1828769, expected -1828769
+ok merged small-graph nsga2: 16 vectors, ESA -1826464, expected -1826464
+DONE 13 checks with ESA's code, 0 problems
