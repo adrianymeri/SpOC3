@@ -117,7 +117,8 @@ nohup python3 thesis300/ceilings300.py --all > thesis300/results/ceilings.log 2>
 `zeroshot300.py` decodes the frozen networks of `frozen/` (it checks their SHA-256 against `frozen/SHA256SUMS`
 first) with no learning and stores one submission per instance in `results/zeroshot/`; `ceilings300.py` writes
 `results/ceilings.json` and the certificates. Both resume where they stopped, and both refuse test instances before
-the unlock. Their outputs are in `results/`, which git ignores, so the frozen working tree stays clean.
+the unlock. Their outputs are in `results/`, which git ignores, so the frozen working tree stays clean. Every snapshot
+after that carries them (`results/zeroshot/`, `results/ceilings.json`, `results/ceilings_cert/`).
 
 ## Stopping, resuming, a power cut
 

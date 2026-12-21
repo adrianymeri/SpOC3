@@ -27,6 +27,7 @@ LIST=$(mktemp)
 find results -maxdepth 1 -type f 2>/dev/null >> "$LIST"
 find runs -maxdepth 3 -type f \( -name status.json -o -name anytime.csv -o -name log.txt \) 2>/dev/null >> "$LIST"
 [ -n "$LEVEL" ] && find runs -path "*/levels/L${LEVEL}h.json" -type f 2>/dev/null >> "$LIST"
+find results/zeroshot results/ceilings_cert -type f 2>/dev/null >> "$LIST"     # phase Z and the ceilings (small)
 if [ -n "$LONG" ]; then
   for i in small-graph medium-graph large-graph; do [ -f "runs/$i/gbs/best.json" ] && echo "runs/$i/gbs/best.json" >> "$LIST"; done
 fi
