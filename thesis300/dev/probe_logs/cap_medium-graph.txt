@@ -1,0 +1,9 @@
+medium-graph: 33 orderings; distinct subtree torsos per ordering: median 240; written-out orderings that break the cap: 0 of 7202
+   selected widths where the readout claims more than the ordering's end: 603; of those not real: 0
+   front HV of these orderings at the selected widths: claimed 37,769,434, real 37,769,434, overstated by 0 (0.00e+00 of the claimed)
+    ('lin@end', 185, 0, 18, 0)
+    ('spec8', 38, 0, 20, 0)
+    ('spec15', 242, 0, 20, 0)
+    ('spec16', 250, 0, 19, 0)
+    ('spec18', 242, 0, 20, 0)
+    ('spec23', 247, 0, 19, 0)

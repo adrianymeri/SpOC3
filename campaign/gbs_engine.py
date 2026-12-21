@@ -61,6 +61,8 @@ lib.te_gbs_torsos.restype = _int
 lib.te_gbs_torsos.argtypes = [_vp, _i32, _i32, _vp, _int, _vp, _vp, _vp, _vp]
 lib.te_gbs_arch_best.restype = None
 lib.te_gbs_arch_best.argtypes = [_vp, _i32]
+lib.te_gbs_torso_at.restype = _int
+lib.te_gbs_torso_at.argtypes = [_vp, _i32, _i32, _int, _i32]
 
 FP = 16777216.0          # leaves are summed as integers in units of 2^-24 (engine: GBS_FP)
 
@@ -223,6 +225,14 @@ class Decoder:
         """The archive's best head size per width 0..MAX_TW (a view that the next call overwrites)."""
         lib.te_gbs_arch_best(arch.a, self._bt)
         return self._bt
+
+    def torso_at(self, perm, deg, w):
+        """The ordering behind the readout's claim for width w: (head size, ordering), or (n, None) when the
+        decomposition holds no torso for w. Its suffix reaches w by the proposition; its head has to be
+        evaluated for the cap."""
+        out = np.zeros(self.n, dtype=np.int32)
+        t = int(lib.te_gbs_torso_at(self.eng.g, te.as_perm(perm), te.as_perm(deg), int(w), out))
+        return (t, out) if t < self.n else (self.n, None)
 
     def torsos(self, perm, deg, best_t=None, kmax=8):
         """Torso extraction (engine/gbs_engine.c): the torsos the ordering's tree decomposition holds.

@@ -1,0 +1,4 @@
+fcmaes (CMA-ES stand-in) on data/zz-scale-check.gr (n = 3,706, m = 40,639), 150 CPU-seconds:
+{'state': 'slice-done', 'score': -13531428, 'budget_s': 150.0, 'evaluations': 101184, 'extra': {'generations': 5952, 'restarts': 3, 'sigma': 0.08132552647502285}}
+2026-11-17T21:58:26Z start fcmaes on zz-scale-check seed 1 params {'eigenvectors': 8, 'sigma0': 0.5, 'stall_generations': 300}
+2026-11-17T22:02:15Z session end (slice-done) at budget 150s, score -13,531,428

@@ -1,0 +1,25 @@
+Z_base_s1 medium-graph 180 --seed 1
+Z_base_s1 synth-1 180 --seed 1
+Z_base_s1 synth-6 180 --seed 1
+Z_base_s1 synth-5 180 --seed 1
+Z_base_s1 synth-3 180 --seed 1
+Z_base_s1 synth-23 180 --seed 1
+Z_base_s1 synth-16 180 --seed 1
+Z_base_s1 synth-9 180 --seed 1
+Z_base_s1 synth-25 180 --seed 1
+Z_base_s1 synth-18 180 --seed 1
+Z_base_s1 synth-11 180 --seed 1
+Z_base_s1 synth-27 180 --seed 1
+Z_base_s1 synth-20 180 --seed 1
+Z_base_s1 synth-13 180 --seed 1
+Z_base_s1 synth-29 180 --seed 1
+Z_base_s1 synth-22 180 --seed 1
+Z600_s1 medium-graph 600 --seed 1
+Z_base_s2 synth-1 180 --seed 2
+Z_base_s2 synth-6 180 --seed 2
+Z_trees_s1 synth-4 180 --param gbdt=true --seed 1
+Z_noextract_s1 synth-1 180 --param extract=false --seed 1
+Z_noextract_s1 synth-6 180 --param extract=false --seed 1
+Z_noplastic_s1 synth-4 180 --param plastic=false --seed 1
+Z_nogrow_s1 synth-1 180 --param grow=false --seed 1
+Z_nogrow_s1 synth-6 180 --param grow=false --seed 1

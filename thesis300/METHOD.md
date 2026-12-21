@@ -1,9 +1,10 @@
-# GBS: a spiking elimination network read by torso extraction
+# SpikeTorso: a spiking elimination network read by torso extraction
 
-*Draft of the method chapter, 15 November 2026. Everything measured here was measured on development instances
-(the three ESA instances and synth-1 to synth-30); nothing in it comes from the 300 test instances, which no method
-has seen (see `PROTOCOL.md`). `gbs` is the method's key in the code; its first version had gradient-boosted trees in
-every neuron's potential, which are now an option that is off by default (section 5.6, section 6.3).*
+*Draft of the method chapter, 17 November 2026. Everything measured here was measured on development instances
+(the three ESA instances and synth-1 to synth-30); nothing in it comes from the 300 test instances or the PACE 2017
+family, which no method has seen (see `PROTOCOL.md`). The method's key in the code is `gbs`, from its first version,
+which had gradient-boosted trees in every neuron's potential; they are now an option that is off by default
+(section 5.6). The tables of section 6 are filled from the development runs by `thesis300/dev/fill_final.py`; that folder holds the scripts, job lists and checks behind every number in this chapter.*
 
 ## 1. The idea in one paragraph
 
@@ -12,8 +13,8 @@ A network of spiking neurons produces orderings: one neuron per vertex, the neur
 potential fires, its vertex is eliminated, its neighbours receive the spike and become connected to each other, and
 only their potentials change. And a readout turns each ordering into a whole front: an ordering is a tree
 decomposition, and every connected part of that decomposition whose bags are small is a torso, wherever in the
-ordering it lies. The score reads an ordering only at its end. Reading the whole decomposition is exact and costs a few
-per cent of a rollout.
+ordering it lies. The score reads an ordering only at its end. Reading the whole decomposition is exact, takes one
+pass for all widths, and costs a few per cent of a rollout.
 
 ## 2. The problem as the method sees it
 
@@ -32,36 +33,62 @@ against (n, n). Three facts organise everything below.
 
 ## 3. The readout: torso extraction
 
-**Proposition.** Let an ordering have elimination tree E (the parent of v is the first of v's neighbours at its
-elimination to be eliminated after it) and step degrees d. Let T' be a connected subtree of E whose nodes all have
-d <= w, r its top node (the one eliminated last), and A the neighbours of r at its elimination. Then X = T' + A has
-a torso of width at most w, and the ordering [V - X][T'][A], each part in the original order, has head n - |X| and
-no step above w from there on.
+Notation. For an ordering pi of G, the filled graph G+ adds, at every step, edges between the remaining neighbours of
+the eliminated vertex. The higher neighbours hn(v) of v are its neighbours in G+ that come after it; d(v) = |hn(v)| is
+its step degree. The elimination tree E has the parent p(v) = the first vertex of hn(v); the bag of v is
+B(v) = {v} + hn(v).
 
-*Why.* E with the bags B_v = {v} + (neighbours of v at its elimination) is a tree decomposition of the filled graph.
-X is the union of the bags of T' (the later neighbours of any node of T' that lie outside T' are neighbours of r).
-Every connected component of G - X lies below or above T' in E and meets X only inside one bag of T', which is a
-clique of the filled graph. So the torso of X is a subgraph of the filled graph on X, on which the original order of
-T' followed by A is a perfect elimination ordering with degrees at most d. The only thing the proposition does not
-give is the cap on the head's steps, so every ordering the readout writes out is evaluated exactly before it is used.
+**Proposition 1.** Let T' be a connected subtree of E whose nodes all have d <= w, r its top node, A = hn(r), and
+X = T' + A. Then the torso of X can be eliminated with every step at most w; in particular the ordering
+[V - X][T'][A], each part in the order of pi, has head size n - |X| and no step above w after the head.
+
+*Proof.* Classical facts (Rose, Tarjan and Lueker 1976; Liu 1990): G+ is chordal with perfect elimination ordering pi;
+(E, B) is a tree decomposition of G+ and so of G; every edge of G joins a vertex and one of its ancestors in E. First,
+X is the union of the bags of T': for v in T', hn(v) - {p(v)} is a subset of hn(p(v)) because hn(v) is a clique of G+
+whose first vertex is p(v); following parents up to r gives hn(v) in T' + hn(r). Second, by the standard property of
+tree decompositions, every connected component C of G - X lies in the bags of one component of E - T', which hangs on
+T' by a single tree edge (s, t) with t in T', and the neighbours of C in X lie in B(s) and B(t), hence in B(t). The
+torso adds a clique on the neighbourhood of each such C; B(t) is a clique of G+. So the torso of X is a subgraph of
+G+[X]. Third, eliminating a subgraph H of G+[X] in the order of pi creates only edges of G+[X] (fill is monotone in
+the graph, and pi restricted to X is a perfect elimination ordering of the chordal graph G+[X]). The step degree of
+v in T' is then at most |hn(v) and X| <= d(v) <= w, and A, a clique of size d(r) <= w, is eliminated last. The head
+V - X can be eliminated in any order: the torso does not depend on it. []
+
+What the proposition does not give is the cap on the head's steps: the head is eliminated in the order of pi without
+X, and a step can rise above 500 although no step of pi did. This happens on the large family only (section 3.3).
+
+**Proposition 2.** For every w, the largest |X| over the subtrees of Proposition 1 is max over the connected
+components K of the forest E_w (the nodes with d <= w and the tree edges between them) of |K| + d(top(K)).
+
+*Proof.* For a fixed top r the best T' is the whole component of E_w below r, so the optimum is attained at the top
+of a component or inside one. Along a tree edge d(p(v)) >= d(v) - 1 (hn(v) minus p(v) lies in hn(p(v))), so going up
+from an inner node to its parent adds one node and loses at most one in d: the top of the component is never worse
+than a node inside it. []
 
 **Algorithm** (`te_gbs_torsos` in `engine/gbs_engine.c`). The elimination tree comes from Liu's algorithm on the
 original graph. Nodes and tree edges are bucketed by step degree (an edge by the larger of its ends) and added in
-that order to a union-find structure that keeps, per component, its size and its top node; after width w has been
-added, the best value |T'| + d(top) seen so far is the largest torso the decomposition holds for w. One pass gives
-the heads for all 501 widths. The cost is 0.03 ms on the small family, 0.3 ms on the medium and 1 to 1.6 ms on the
-large (measured on a loaded machine), 3 to 6 per cent of a rollout measured at the same time. `tests/test_gbs_extract.py` checks the tree against an independent
-definition, the heads against a plain dynamic program, and every ordering written out against the campaign engine
-and (a sample) against `esa_eval.py`.
+that order to a union-find structure that keeps, per component, its size and its top node; the best value
+|K| + d(top) after bucket w is the largest torso the decomposition holds for every width from w up. One pass gives
+the heads for all 501 widths, in O(m alpha(n)) time. Measured: 0.03 ms per ordering on the small family, 0.3 ms on
+the medium and 1 to 1.6 ms on the large, 3 to 6 per cent of a rollout.
 
-**What it is worth on its own.** Applied to the final submissions (at most 20 orderings each) that the nine methods
-of the OLA 2027 campaign had stored on 11 November:
+**3.1 Tests.** `tests/test_gbs_extract.py` checks the elimination tree against its definition (the parent is the
+first vertex reachable through earlier ones, and their number is the step degree), the heads against a plain dynamic
+program over the tree, every ordering the readout writes out against the campaign engine and, for a sample, against
+`esa_eval.py`, and the ordering behind every claim (`te_gbs_torso_at`). And it checks the propositions against ground
+truth: on 206 random graphs with 6 to 8 vertices it enumerates all 601,920 orderings, takes the exact front (the best
+head per width over all orderings read at their end, as the score reads them), and confirms that for no ordering and
+no width the readout claims a smaller head than that optimum, and that on a connected graph it is never worse than
+the ordering's own end.
+
+**3.2 What the readout is worth on its own.** Applied to the final submissions (at most 20 orderings each) that the
+nine methods of the OLA 2027 campaign had stored on 11 November, the readout gains:
 
 | Method | small-graph | synth-1 | medium-graph | synth-4 | large-graph | synth-6 |
 |---|---:|---:|---:|---:|---:|---:|
-| fcmaes | +102 | +984 | +1,679 | +14,095 | +17,746 | +13,700 |
-| Team HRI | +338 | +244 | +288 | +3,447 | +6,194 | +50,589 |
-| Spacekangaroos | +32 | +437 | +972 | +4,796 | +24,387 | +29,920 |
+| CMA-ES stand-in | +102 | +984 | +1,679 | +14,095 | +17,746 | +13,700 |
+| Team HRI (re-impl.) | +338 | +244 | +288 | +3,447 | +6,194 | +50,589 |
+| cuda-torso (GPU) | +32 | +437 | +972 | +4,796 | +24,387 | +29,920 |
 | Hill Climbing | +2,116 | +1,099 | +65,254 | +65,898 | +412,651 | +599,983 |
 | EA-1 | +1,248 | +172 | +1,186 | +5,630 | +50,831 | +57,357 |
 | EA-2 | +130 | +1,220 | +52,197 | +54,376 | +830 | +31,369 |
@@ -69,19 +96,26 @@ of the OLA 2027 campaign had stored on 11 November:
 | NE-1 | +74 | +60 | +1,319 | +12,137 | +0 | +15,854 |
 | NE-2 | +413 | +36 | +82 | +5,815 | +458 | +13,380 |
 
-The gain is large for submissions that are far from converged and small at the top (NE-2's medium-graph after 621
-CPU-hours: +82). The readout is therefore not what makes a method better in the limit; it is what lets a method use
-every decomposition it computes, at every width. Inside a search it does more than on 20 stored orderings, which
-is what the controls `ne1x` and `ne2x` (NE-1 and NE-2 with the readout applied to everything they bank) measure
-(section 6.4).
+The gain is large for submissions far from converged and small at the top (NE-2 on medium-graph after 621 CPU-hours:
++82). It is not what makes a method better in the limit; it is what lets a method use every decomposition it
+computes, at every width. Inside a search it does more than on 20 stored orderings, which the controls `ne1x` and
+`ne2x` measure (section 6.4).
+
+**3.3 Claims and verified keys.** Every ordering the readout writes out is evaluated exactly before it is banked, so
+the archive, and every score in this work, never depends on the propositions. Where the method uses a claim without
+writing it out (the fitness of a candidate network, the ranking of the rollouts of a plasticity round), it can be a
+head whose ordering breaks the cap. Measured on the orderings of finished runs (`thesis300/dev/probe/cap_claims.py`): of the
+claims that beat the ordering's own end, none on medium-graph and synth-4, 1.2 per cent on large-graph and 7.6 per
+cent on synth-6, overstating those orderings' fronts by 0.015 and 0.17 per cent (the 33 orderings of each final run
+of section 6: the incumbent, the specialists, the archive's elites). The method therefore acts only on verified keys. Whenever a claim that beats its ordering's own end would become a key -- the reading a plasticity round starts from, the rollout a round keeps, a head the sharing step hands to another width -- the extracted ordering is written out and evaluated first (`te_gbs_torso_at`; one unit of work), and the key is what that evaluation gives. Only the fitness of a candidate network and the ranking of the rollouts inside a round still use claims: verifying those too was worse on five of six development runs, and a phantom there can mislead a ranking but never a key or the archive. In the 44 final development runs of section 6 with the readout and plasticity on, this took 9 to 1,713 verifications per run (median 214; at most 2.1 per cent of the run's work), and 25 of the 18,993 verified claims were phantoms, all on instances of the large synthetic family (synth-6, synth-7, synth-24, synth-25, synth-26, synth-27, synth-28, synth-30).
 
 ## 4. The network
 
 **Neurons and synapses.** Neuron v stands for vertex v; its synapses are the edges of the current graph. When v
-fires at step s, its degree is recorded, v leaves the network, and every pair of its remaining neighbours that was
-not connected receives a synapse: two neurons that hear the same spike become connected. This is the elimination
-game, so the degrees recorded are exactly the ones the ESA evaluator computes. A neuron whose degree exceeds 500
-cannot fire (the evaluator's cap).
+fires, its degree is recorded, v leaves the network, and every pair of its remaining neighbours that was not
+connected receives a synapse: two neurons that hear the same spike become connected. This is the elimination game,
+so the degrees recorded are exactly the ones the ESA evaluator computes. A neuron whose degree exceeds 500 cannot
+fire (the evaluator's cap).
 
 **Dendritic inputs.** Twelve are static: the original degree, the core number, the size of the twin class, the size
 of the planted clique the vertex belongs to, and eight coordinates of the graph's random-walk spectral embedding.
@@ -94,48 +128,75 @@ behind); and that outside share. Two are global (progress, target width) and onl
 **Potential.** u_v = b_v + sum_k w_k x_vk, a threshold offset per neuron and 22 synaptic weights shared by all
 neurons, optionally plus regression trees of depth 3 over all 24 inputs (section 5.6). Min-degree and min-fill, the
 two classical greedy rules, are two points of this weight space (a weight of -1 on the current degree; a weight of
--1 on the fill bound).
+-1 on the fill bound, with a small weight on the degree to break ties).
 
-The linear potential cannot see the target width: the input "degree minus target" shifts every potential equally,
-and only the clique-quota input (large family) depends on the target per neuron. On the small and medium families the
-same ordering comes out at every target. The first version of the method decoded each candidate at four targets; it
-was decoding the same ordering four times.
+The linear potential sees the target width through one input only: "degree minus target" shifts every potential
+equally, and the clique-quota input depends on the target per neuron but is zero unless the instance has large
+cliques. On the small and medium families the same ordering comes out at every target; on the large family the
+learned networks use the clique-quota input (weights up to 0.8 of the largest), which section 5.2 takes into account.
 
 **Decoder.** The network is simulated event by event (`engine/gbs_engine.c`): a priority queue holds the
 potentials, and after a spike only the neurons that received it are updated. It is exact
 (`tests/test_gbs_decoder.py`: its degrees are the engine's, switching every cache off changes no ordering, an
-independent slow decoder in numpy picks the same neuron at every step, a forced head is replayed exactly).
+independent slow decoder in numpy picks the same neuron at every step; `tests/test_gbs_extract.py`: a forced head
+is replayed exactly).
 
 **What "neuromorphic" means here, and what it does not.** The formulation is a winner-take-all spiking network: a
 common rising drive makes the neuron with the highest potential cross threshold first (the potential is read out as
-a spike latency), its spike resets the drive and silences the neuron for good. The fill-in is a local structural
-plasticity rule (coincident input creates a synapse). Every live input is a count or a time available at the neuron.
-Learning needs one scalar outcome per rollout and perturbs weights or thresholds. The network runs in simulation on
-a CPU; no neuromorphic hardware was used and no claim about energy or speed on such hardware is made. What was
-measured to make a hardware mapping costable: a rollout delivers 7 spikes per neuron on small-graph, 113 on
-medium-graph and 126 on large-graph; and with the learned weights rounded to 8 bits a rollout's front loses 0.00,
-0.08 and 0.0007 per cent of its hypervolume on the three instances (10 bits: at most 0.0002 per cent; 6 bits break
-medium-graph).
+a spike latency), its spike resets the drive and silences the neuron for good. The fill-in is a structural
+plasticity rule driven by coincidence (two neurons that receive the same spike become connected). Every live input
+is a count or a time available at the neuron, except the outside share, which needs one relay hop (a neighbour
+reports that it heard the same spike). Learning needs one scalar outcome per rollout. The network runs in simulation
+on a CPU. No neuromorphic hardware was used, and no claim about energy or speed on hardware is made: a clocked chip
+updates every neuron at every time step, so event counts are not energy. What a mapping would have to provide, per
+rollout of the learned network:
+
+| Instance | n | edges | spikes delivered | per neuron | neuron updates | synapses created (fill) | largest fan-in at firing | largest fan-in at any time | directed synapses at the end / n^2 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| small-graph | 1,357 | 2,280 | 9,819 | 7 | 11,687 | 7,539 | 15 | 16 | 0.011 |
+| medium-graph | 1,399 | 13,799 | 174,294 | 125 | 175,693 | 160,495 | 229 | 290 | 0.178 |
+| large-graph | 2,426 | 253,895 | 285,733 | 118 | 288,159 | 31,838 | 499 | 571 | 0.097 |
+| synth-4 | 1,399 | 13,799 | 243,130 | 174 | 244,529 | 229,331 | 289 | 303 | 0.248 |
+
+A neuron fires with at most 500 live synapses (the score's cap), but it can hold more before it fires: up to 571 on
+large-graph, whose original degrees reach 538. At the end of a rollout the directed synapses (two per edge of the
+filled graph) occupy at most a quarter of a dense n x n crossbar (24.8 per cent on synth-4, 17.8 on medium-graph, 9.7
+on large-graph, 1.1 on small-graph): a chip without synapse creation could provision the crossbar and gate it, at
+the cost of at least four times the synapses actually used, and with a fan-in of about 600.
+
+The 22 learned weights are shared by all neurons (they weigh each neuron's own inputs), so precision is a question
+about 22 numbers. Rounded to 12 bits they change nothing on the three ESA instances; at 10 bits a rollout's front
+loses at most 0.0013 per cent of its hypervolume. At 8 bits small-graph and large-graph still lose nothing, but
+medium-graph loses 29 per cent: its learned network sits on near-ties between potentials that 8 bits break (the
+network of an earlier development run lost only 0.08 per cent at 8 bits, so the precision a learned network needs
+depends on the run). Threshold noise is harder still: medium-graph loses 12 per cent at noise of 0.001 of the weight
+scale and 29 per cent at 0.003; small-graph loses nothing at 0.003 and 2.4 per cent at 0.01; large-graph 0.5 per cent
+at 0.1 (`dev/probe/quant_probe.py`, `noise_probe.py`; one rollout of each final development run's network, ten noisy
+ones per level). The method therefore needs deterministic digital arithmetic with potentials of at least 12 bits,
+as on Loihi 2 or SpiNNaker 2, not analog neurons; learning under the chip's own precision would be the step before a
+mapping.
 
 ## 5. Learning
 
 All parts work on the same archive, and every ordering any of them evaluates passes through the readout.
 
-**5.1 Weight perturbation (arm `lin`).** A separable CMA-ES over the 22 weights. A candidate is decoded once; its
-decomposition is read at every width the archive currently selects, and its fitness is the hypervolume its own front
-earns on those strips, plus at the endpoint up to one unit for having fewer steps at the top two widths (the
-direction in which the next smaller width lies). The first run starts at the better of min-degree and min-fill;
-BIPOP-style restarts alternate between the incumbent's neighbourhood and the two classical rules with a doubled
-population. A network is defined up to a positive factor, so the search is kept at the scale where its largest
-weight is 1.
+**5.1 Weight perturbation (arm `lin`).** A separable CMA-ES (Ros and Hansen 2008) over the 22 weights. A candidate
+is decoded once, at the endpoint; its decomposition is read at every width the archive currently selects, and its
+fitness is the hypervolume its own front earns on those strips, plus at the endpoint up to one unit for having fewer
+steps at the top two widths (the direction in which the next smaller width lies). The first run starts at the better
+of min-degree and min-fill; BIPOP-style restarts (Hansen 2009) alternate between the incumbent's neighbourhood and the
+two classical rules with a doubled population. A network is defined up to a positive factor, so the search is kept
+at the scale where its largest weight is 1.
 
 **5.2 Intrinsic plasticity by node perturbation (arm `np`).** For each selected width the method keeps a specialist:
-the network, with its own thresholds, whose decomposition holds the smallest head at that width. A round perturbs
-all thresholds of one specialist with independent Gaussian noise (24 rollouts in mirrored pairs), ranks the rollouts
-by the head they reach at that width, and tries the rank-weighted noise (the node-perturbation estimate of the
-gradient) as a step at four sizes. An improved specialist is read at every other width and replaces the specialists
-it beats there: heads of neighbouring widths are nearly nested, so what is learned for one width is a start for the
-next.
+a network, its thresholds and the target it is decoded at, whose decomposition holds the smallest head at that width.
+A round perturbs all thresholds of one specialist with independent Gaussian noise (24 rollouts in mirrored pairs),
+ranks the rollouts by the head they reach at that width, and tries the rank-weighted noise (the node-perturbation
+estimate of the gradient; Williams 1992, Fiete and Seung 2006) as a step at four sizes. An improved specialist is
+read at every other width and replaces the specialists it beats there: heads of neighbouring widths are nearly
+nested, so what is learned for one width is a start for the next. On instances with large cliques the network is not
+blind to the target (section 4), and a specialist then has two readings: decoded at the target of the rollout that
+made it the specialist, or at its own width; a round first measures both and works on the better one. Both readings are verified keys (section 3.3): a round never starts from, and never keeps, a head that only a claim holds.
 
 **5.3 Growth (arm `grow`).** Set-space moves on one width's head: one vertex is taken out of the head, the network
 orders the larger rest, and the move is kept when no step of the rest exceeds the width. Candidates with the fewest
@@ -152,98 +213,85 @@ this, also across a checkpoint and restore); the time budget only decides where 
 
 **5.6 Optional: gradient-boosted trees (`gbdt`).** A second evolution strategy on a network that grows regression
 trees (LightGBM) fitted to reward-weighted firing states, and a tree step in the plasticity arm that fits the
-node-perturbation estimate as a function of the dendritic inputs. Trees can split on the target width, so a network
-with trees is decoded at four targets. Off by default; section 6.3 gives the numbers so far, and phase A of the
-campaign decides by the rule fixed in `PROTOCOL.md` section 8 whether they join the default.
+node-perturbation estimate as a function of the dendritic inputs (a functional gradient; Friedman 2001, Kersting and
+Driessens 2008). Trees can split on the target width, so a network with trees is decoded at four targets. Off by
+default; section 6.3 gives the numbers so far, and phase A of the campaign decides by the rule fixed in
+`PROTOCOL.md` section 8 whether they join the default.
 
 ## 6. What the development runs show
 
 All runs: one core of a two-core cloud sandbox (per core about 1.3 to 2.5 times faster than the campaign server),
-seed 1 unless stated. The comparison columns are the campaign server's OLA 2027 results for the nine earlier methods
-(snapshot of 11 November). Every score is the score of a stored submission evaluated by the campaign engine; the
-three ESA submissions were also scored with `validate.py` (the `esa_eval.py` port and a set-based walk).
+seed 1 unless stated, the final code. The comparison columns are the campaign server's OLA 2027 results for the nine
+earlier methods (snapshot of 11 November; at 16 hours the eight CPU methods' scores are that campaign's own level
+scores, results/fair_synthetic.csv). Every score is the score of a stored submission; each was re-scored twice more after the runs. `validate.py` (the esa_eval port, together with an independent
+set-based walk that shares no code with it) agrees with all 50 submissions of the final runs and finds every vector
+legal; ESA's own published evaluation code (`graph_torso_udp` of `py_small.py`, `py_medium.py` and `py_large.py`,
+unmodified, their SHA-256 checked) gives the same score to the unit for all 50 and for the 9 submissions of the
+readout controls, and none of the 59 has a vector over the cap (`dev/validate_final.log`, `dev/esa_official_final.log`).
 
 ### 6.1 The ESA instances
 
-| Instance | GBS, 3 CPU-min | GBS, 10 CPU-min | Best of nine in the OLA 2027 campaign (11 Nov) | ESA leaderboard, first place (13 Oct 2026) |
+| Instance | SpikeTorso, 3 CPU-min | SpikeTorso, 10 CPU-min | Best of nine in the OLA 2027 campaign (11 Nov) | ESA leaderboard, first place (13 Oct 2026) |
 |---|---:|---:|---:|---:|
-| small-graph | -1,829,920 | not run | -1,829,665 (Spacekangaroos' method, 48 GPU-h) | -1,829,919 (Spacekangaroos) |
-| medium-graph | -1,743,186 | -1,746,652 | -1,746,780 (NE-2, 621.6 CPU-h) | -1,745,122 (Team HRI) |
-| large-graph | -5,497,044 | -5,500,225 | -5,495,794 (NE-1, 621.5 CPU-h) | -5,493,062 (Spacekangaroos) |
-
-Single runs. The three-minute and ten-minute columns are runs of the final code; an earlier version of the same day's
-code had reached -1,747,388 on medium-graph and -5,498,845 on large-graph in ten minutes (both checked with
-`validate.py`). small-graph's -1,829,920 is one better than the leaderboard's first place as it was recorded on 13
-October 2026; whether it still is first is for the live leaderboard to say. The thesis branch's own probes of PACE
-treewidth tools on medium-graph (Tamaki 260, FlowCutter 259 after five minutes) put the endpoint these runs reach
-(226 to 229) in context.
+| small-graph | -1,829,920 | not run | -1,829,665 (cuda-torso, 48 GPU-h) | -1,829,919 (Spacekangaroos) |
+| medium-graph | -1,744,778 | -1,749,709 | -1,746,780 (NE-2, 621.6 CPU-h) | -1,745,122 (Team HRI) |
+| large-graph | -5,498,703 | -5,501,599 | -5,495,794 (NE-1, 621.5 CPU-h) | -5,493,062 (Spacekangaroos) |
 
 ### 6.2 All 33 development instances, three CPU-minutes per run
 
-| Instance | Family | GBS, 3 CPU-min | Best of nine, 1 h | 8 h | 16 h | Lead over the 16 h best |
+| Instance | Family | SpikeTorso, 3 CPU-min | Best of nine, 1 h | 8 h | 16 h | Lead over the 16 h best |
 |---|---|---:|---:|---:|---:|---:|
-| small-graph | small | -1,829,920 | -1,829,303 | -1,829,597 | -1,829,626 (Spacekangaroos) | +294 |
-| medium-graph | medium | -1,743,186 | -1,731,454 | -1,735,323 | -1,736,564 (NE-2) | +6,622 |
-| large-graph | large | -5,497,044 | -5,456,505 | -5,476,331 | -5,486,803 (NE-1) | +10,241 |
-| synth-1 | small | -1,828,692 | -1,827,590 | -1,828,116 | -1,828,117 (NE-1) | +575 |
-| synth-2 | small | -1,828,583 | -1,827,467 | -1,827,565 | -1,827,672 (NE-2) | +911 |
-| synth-3 | small | -1,828,521 | -1,827,675 | -1,827,758 | -1,827,818 (NE-1) | +703 |
-| synth-4 | medium | -1,674,444 | -1,656,270 | -1,662,931 | -1,666,519 (NE-2) | +7,925 |
-| synth-5 | medium | -1,682,297 | -1,653,161 | -1,660,510 | -1,662,525 (NE-1) | +19,772 |
-| synth-6 | large | -5,448,103 | -5,408,548 | -5,414,638 | -5,417,011 (NE-2) | +31,092 |
-| synth-7 | large | -5,460,600 | -5,417,112 | -5,425,501 | -5,427,218 (NE-2) | +33,382 |
-| synth-8 | small | -1,828,599 | -1,828,234 | -1,828,270 | -1,828,273 (NE-1) | +326 |
-| synth-9 | small | -1,828,727 | -1,827,989 | -1,828,169 | -1,828,184 (NE-1) | +543 |
-| synth-10 | small | -1,828,532 | -1,827,805 | -1,827,971 | -1,827,977 (NE-2) | +555 |
-| synth-11 | small | -1,828,788 | -1,828,120 | -1,828,137 | -1,828,143 (NE-1) | +645 |
+| small-graph | small | -1,829,920 | -1,829,303 | -1,829,597 | -1,829,626 (cuda-torso (GPU)) | +294 |
+| medium-graph | medium | -1,744,778 | -1,731,454 | -1,735,323 | -1,736,564 (NE-2) | +8,214 |
+| large-graph | large | -5,498,703 | -5,456,505 | -5,476,331 | -5,486,803 (NE-1) | +11,900 |
+| synth-1 | small | -1,828,689 | -1,827,590 | -1,828,116 | -1,828,117 (NE-1) | +572 |
+| synth-2 | small | -1,828,578 | -1,827,467 | -1,827,565 | -1,827,672 (NE-2) | +906 |
+| synth-3 | small | -1,828,521 | -1,827,675 | -1,827,758 | -1,827,870 (NE-1) | +651 |
+| synth-4 | medium | -1,677,653 | -1,656,270 | -1,662,931 | -1,666,519 (NE-2) | +11,134 |
+| synth-5 | medium | -1,681,765 | -1,653,161 | -1,660,510 | -1,662,525 (NE-1) | +19,240 |
+| synth-6 | large | -5,445,506 | -5,408,548 | -5,414,638 | -5,417,011 (NE-2) | +28,495 |
+| synth-7 | large | -5,458,735 | -5,417,112 | -5,425,501 | -5,427,218 (NE-2) | +31,517 |
+| synth-8 | small | -1,828,601 | -1,828,234 | -1,828,270 | -1,828,273 (NE-1) | +328 |
+| synth-9 | small | -1,828,726 | -1,827,989 | -1,828,169 | -1,828,184 (NE-1) | +542 |
+| synth-10 | small | -1,828,525 | -1,827,805 | -1,827,971 | -1,827,977 (NE-2) | +548 |
+| synth-11 | small | -1,828,895 | -1,828,120 | -1,828,137 | -1,828,143 (NE-1) | +752 |
 | synth-12 | small | -1,828,663 | -1,827,675 | -1,828,294 | -1,828,295 (NE-1) | +368 |
-| synth-13 | small | -1,828,516 | -1,827,577 | -1,828,164 | -1,828,178 (NE-1) | +338 |
-| synth-14 | small | -1,828,607 | -1,827,794 | -1,827,856 | -1,828,118 (NE-1) | +489 |
-| synth-15 | medium | -1,681,731 | -1,649,341 | -1,660,002 | -1,661,148 (NE-2) | +20,583 |
-| synth-16 | medium | -1,673,814 | -1,652,229 | -1,659,727 | -1,661,016 (NE-2) | +12,798 |
-| synth-17 | medium | -1,678,445 | -1,653,764 | -1,661,072 | -1,663,146 (NE-1) | +15,299 |
-| synth-18 | medium | -1,677,886 | -1,652,082 | -1,660,928 | -1,663,136 (NE-2) | +14,750 |
-| synth-19 | medium | -1,679,594 | -1,655,653 | -1,659,721 | -1,661,851 (NE-2) | +17,743 |
-| synth-20 | medium | -1,672,934 | -1,648,700 | -1,658,135 | -1,659,729 (NE-1) | +13,205 |
-| synth-21 | medium | -1,682,910 | -1,661,868 | -1,668,259 | -1,669,240 (NE-2) | +13,670 |
-| synth-22 | medium | -1,679,225 | -1,654,571 | -1,662,099 | -1,663,952 (NE-2) | +15,273 |
-| synth-23 | large | -5,451,668 | -5,406,397 | -5,424,969 | -5,427,851 (NE-2) | +23,817 |
-| synth-24 | large | -5,454,881 | -5,399,438 | -5,419,329 | -5,421,457 (NE-2) | +33,424 |
-| synth-25 | large | -5,453,456 | -5,415,326 | -5,422,969 | -5,429,660 (NE-2) | +23,796 |
-| synth-26 | large | -5,457,111 | -5,404,949 | -5,415,779 | -5,418,938 (NE-1) | +38,173 |
-| synth-27 | large | -5,460,666 | -5,397,221 | -5,405,305 | -5,413,958 (NE-2) | +46,708 |
-| synth-28 | large | -5,447,292 | -5,395,897 | -5,419,526 | -5,420,682 (NE-2) | +26,610 |
-| synth-29 | large | -5,449,717 | -5,391,089 | -5,414,869 | -5,416,815 (NE-2) | +32,902 |
-| synth-30 | large | -5,448,259 | -5,411,790 | -5,419,674 | -5,426,962 (NE-2) | +21,297 |
+| synth-13 | small | -1,828,502 | -1,827,577 | -1,828,164 | -1,828,178 (NE-1) | +324 |
+| synth-14 | small | -1,828,597 | -1,827,794 | -1,827,856 | -1,828,118 (NE-1) | +479 |
+| synth-15 | medium | -1,681,909 | -1,649,341 | -1,660,002 | -1,661,148 (NE-2) | +20,761 |
+| synth-16 | medium | -1,674,187 | -1,652,229 | -1,659,727 | -1,661,016 (NE-2) | +13,171 |
+| synth-17 | medium | -1,675,916 | -1,653,764 | -1,661,072 | -1,663,146 (NE-1) | +12,770 |
+| synth-18 | medium | -1,676,974 | -1,652,082 | -1,660,928 | -1,663,136 (NE-2) | +13,838 |
+| synth-19 | medium | -1,677,890 | -1,655,653 | -1,659,721 | -1,661,851 (NE-2) | +16,039 |
+| synth-20 | medium | -1,674,959 | -1,648,700 | -1,658,135 | -1,659,729 (NE-1) | +15,230 |
+| synth-21 | medium | -1,681,975 | -1,661,868 | -1,668,259 | -1,669,240 (NE-2) | +12,735 |
+| synth-22 | medium | -1,673,363 | -1,654,571 | -1,662,099 | -1,663,952 (NE-2) | +9,411 |
+| synth-23 | large | -5,455,663 | -5,406,397 | -5,424,969 | -5,427,851 (NE-2) | +27,812 |
+| synth-24 | large | -5,455,938 | -5,399,438 | -5,419,329 | -5,421,457 (NE-2) | +34,481 |
+| synth-25 | large | -5,448,865 | -5,415,326 | -5,422,969 | -5,429,660 (NE-2) | +19,205 |
+| synth-26 | large | -5,457,639 | -5,404,949 | -5,415,779 | -5,418,938 (NE-1) | +38,701 |
+| synth-27 | large | -5,459,720 | -5,397,221 | -5,405,305 | -5,413,958 (NE-2) | +45,762 |
+| synth-28 | large | -5,452,605 | -5,395,897 | -5,419,526 | -5,420,682 (NE-2) | +31,923 |
+| synth-29 | large | -5,448,055 | -5,391,089 | -5,414,869 | -5,416,815 (NE-2) | +31,240 |
+| synth-30 | large | -5,446,604 | -5,411,790 | -5,419,674 | -5,426,962 (NE-2) | +19,642 |
 
-- small: 11 instances; GBS after 3 minutes is better than the best of the nine after 1 h on 11, after 8 h on 11, after 16 h on 11; its lead over the 16 h best is +294 to +911 (median +543).
-- medium: 11 instances; GBS after 3 minutes is better than the best of the nine after 1 h on 11, after 8 h on 11, after 16 h on 11; its lead over the 16 h best is +6,622 to +20,583 (median +14,750).
-- large: 11 instances; GBS after 3 minutes is better than the best of the nine after 1 h on 11, after 8 h on 11, after 16 h on 11; its lead over the 16 h best is +10,241 to +46,708 (median +31,092).
+- small: 11 instances; SpikeTorso after 3 minutes is better than the best of the nine after 1 h on 11, after 8 h on 11, after 16 h on 11; its lead over the 16 h best is +294 to +906 (median +542).
+- medium: 11 instances; SpikeTorso after 3 minutes is better than the best of the nine after 1 h on 11, after 8 h on 11, after 16 h on 11; its lead over the 16 h best is +8,214 to +20,761 (median +13,171).
+- large: 11 instances; SpikeTorso after 3 minutes is better than the best of the nine after 1 h on 11, after 8 h on 11, after 16 h on 11; its lead over the 16 h best is +11,900 to +45,762 (median +31,240).
 
 In all: 33 instances, better than the 16-hour best of nine on 33.
 
 ### 6.3 What each part contributes
 
-| Variant | synth-1 (small) | synth-4 (medium) | synth-6 (large) |
-|---|---:|---:|---:|
-| GBS | -1,828,692 | -1,674,444 | -5,448,103 |
-| with boosted trees | -1,828,682 | -1,678,060 | -5,446,524 |
-| no torso extraction | -1,828,584 | -1,670,350 | -5,433,453 |
-| no plasticity | -1,828,649 | -1,676,557 | -5,446,585 |
-| no growth | -1,828,691 | -1,677,078 | -5,444,555 |
+| Variant | synth-1 (small) | synth-4 (medium) | synth-6 (large) | endpoint widths |
+|---|---:|---:|---:|---|
+| SpikeTorso | -1,828,689 | -1,677,653 | -5,445,506 | 10 / 285 / 499 |
+| with boosted trees | -1,828,691 | -1,678,122 | -5,446,647 | 10 / 291 / 499 |
+| no torso extraction | -1,828,584 | -1,670,549 | -5,424,001 | 10 / 291 / 499 |
+| no plasticity | -1,828,649 | -1,676,569 | -5,448,909 | 10 / 291 / 499 |
+| no growth | -1,828,621 | -1,677,399 | -5,445,808 | 10 / 288 / 499 |
 
-Three CPU-minutes, seed 1; lower is better. Differences to GBS (positive: the variant is better), synth-1 / synth-4 /
-synth-6: with boosted trees -10 / +3,616 / -1,579; no torso extraction -108 / -4,094 / -14,650; no plasticity
--43 / +2,113 / -1,518; no growth -1 / +2,634 / -3,548. A second seed of GBS differs from the first by
-4 / 875 / 79 (section 6.5).
-
-What can be said from these runs: the readout helps on all three; on the large instance plasticity and growth help;
-on the medium instance every variant that leaves more of the work to weight perturbation, or adds a second
-evolution strategy, ends with a lower endpoint (290 or 291 against 293), so at three minutes the endpoint search is
-the bottleneck there; on the small instance nothing but the readout moves the score by more than 50. Boosted trees
-are better on one instance and worse on two. None of the differences between the arms is established by one seed at
-three minutes; phase A (33 instances, 1 and 2 hours) and phase C (90 test instances) measure them, and
-`PROTOCOL.md` section 8 fixes the rule by which the default follows phase A.
+At three minutes and one seed, the full method's differences to its ablations (positive: the ablation is better) are: with boosted trees +2 / +469 / +1,141; no torso extraction -105 / -7,104 / -21,505; no plasticity -40 / -1,084 / +3,403; no growth -68 / -254 / +302. Only the readout's contribution is larger than the spread between two seeds (12 / 828 / 3,234, section 6.5); the others lie within it, and boosted trees were ahead on all three instances by less than that spread. Phase A (33 development instances at 1 and 2 hours, on the campaign's machine) and phase C (90 test instances at 1, 2 and 4 hours) measure every part; the rule of `PROTOCOL.md` section 8 decides at phase A whether trees join the default.
 
 ### 6.4 The readout without the network
 
@@ -252,52 +300,76 @@ three minutes; phase A (33 instances, 1 and 2 hours) and phase C (90 test instan
 | NE-1 | -1,826,954 | -1,641,623 | -5,376,359 |
 | NE-1 + readout | -1,827,273 | -1,661,760 | -5,436,897 |
 | NE-2 + readout | -1,826,821 | -1,653,421 | -5,437,800 |
-| GBS | -1,828,692 | -1,674,444 | -5,448,103 |
+| SpikeTorso, no torso extraction | -1,828,584 | -1,670,549 | -5,424,001 |
+| SpikeTorso | -1,828,689 | -1,677,653 | -5,445,506 |
 
-The readout lifts NE-1 by 319 / 20,137 / 60,538 in three minutes. GBS is ahead of the
-better of the two controls by 1,419 / 12,684 / 10,303. GBS without the
-readout (-1,828,584 / -1,670,350 / -5,433,453) is ahead of both controls on the small and the medium instance and
-behind them on the large one: there the readout is the larger part of the difference, on the medium instance the
-network is. The controls differ from GBS in more than the network (inputs, decoder, learning rules, restarts), so
-"the network" here means everything in GBS that is not the readout.
+The readout lifts NE-1 by 319 / 20,137 / 60,538 at three minutes. SpikeTorso stays ahead of the better of the two earlier methods with the readout by 1,416 / 15,893 / 7,706. Without its readout it is still ahead of them on synth-1 and synth-4, but not on synth-6 (-5,424,001 against -5,436,897 and -5,437,800): on the large family the readout is most of the difference at this budget, and phase R measures how much remains at 1, 2 and 4 hours.
 
 ### 6.5 Seeds
 
 | Seed | synth-1 (small) | synth-4 (medium) | synth-6 (large) |
 |---|---:|---:|---:|
-| 1 | -1,828,692 | -1,674,444 | -5,448,103 |
-| 2 | -1,828,688 | -1,675,319 | -5,448,182 |
+| 1 | -1,828,689 | -1,677,653 | -5,445,506 |
+| 2 | -1,828,677 | -1,678,481 | -5,448,740 |
 
-Two seeds of three minutes differ by 4, 875 and 79. Before the search started from min-fill as well as from
-min-degree, five-minute runs on synth-4 had differed by up to 13,000: some stayed in the basin of min-degree, with
-an endpoint near 311 instead of 290. Phases D and G of the campaign measure the spread properly.
+Two seeds differ by 12 / 828 / 3,234, a small part of SpikeTorso's lead over the 16-hour best of the nine on these instances (+572 / +11,134 / +28,495). Phase G repeats this with five seeds on all 300 test instances.
+
+### 6.6 Before any learning
+
+Before it has learned anything SpikeTorso holds its starting orderings (min-degree with random ties, the clique-quota constructions, the two classical rules as networks), each banked with the readout: the "init" row of its anytime curve, at most a few CPU-seconds in. The table lists the instances where that start alone already beats the best of the nine after 16 hours, and for comparison the ESA instances and synth-1, synth-4 and synth-6; the start without the readout is the same row of the `noextract` ablation, which ran on those three only.
+
+| Instance | Family | Start, no readout | Start, with the readout | SpikeTorso, 3 CPU-min | Best of nine, 1 h | 16 h |
+|---|---|---:|---:|---:|---:|---:|
+| small-graph | small |  | -1,824,591 | -1,829,920 | -1,829,303 | -1,829,626 |
+| medium-graph | medium |  | -1,707,186 | -1,744,778 | -1,731,454 | -1,736,564 |
+| large-graph | large |  | -5,433,239 | -5,498,703 | -5,456,505 | -5,486,803 |
+| synth-1 | small | -1,819,889 | -1,821,857 | -1,828,689 | -1,827,590 | -1,828,117 |
+| synth-4 | medium | -1,553,354 | -1,636,569 | -1,677,653 | -1,656,270 | -1,666,519 |
+| synth-6 | large | -5,335,752 | -5,419,866 | -5,445,506 | -5,408,548 | -5,417,011 |
+| synth-7 | large |  | -5,432,737 | -5,458,735 | -5,417,112 | -5,427,218 |
+| synth-26 | large |  | -5,428,862 | -5,457,639 | -5,404,949 | -5,418,938 |
+| synth-27 | large |  | -5,425,246 | -5,459,720 | -5,397,221 | -5,413,958 |
+| synth-29 | large |  | -5,419,352 | -5,448,055 | -5,391,089 | -5,416,815 |
+
+The start alone beats the best of the nine after 16 hours on: small: 0 of 11 (after 1 h: 0); medium: 0 of 11 (after 1 h: 0); large: 5 of 11 (after 1 h: 10).
+
+So on the large synthetic family the classical starts read by the readout already beat the nine methods' first hour, and on half of the instances their sixteenth; the learning then adds 23,000 to 36,000 to the start within three minutes there (65,000 on large-graph), which is what puts SpikeTorso 11,900 to 45,762 ahead of the 16-hour best. On the small and medium families the start is behind the nine's first hour everywhere, and the whole lead is learned. The campaign reports the start for every instance (`results/table_start.csv`), and the thesis does not credit the network with a win the start alone already has.
 
 ## 7. Relation to earlier work, and what is new
 
-Elimination orderings by greedy potentials are classical (min-degree, min-fill; Bodlaender and Koster 2010), as is
-the elimination tree and its computation (Liu 1990). Learned elimination policies exist: a graph-convolutional
-policy trained by reinforcement learning for treewidth (Khakhulin, Schutski and Oseledets 2019), reinforcement
-learning for fill-in (ReFill, 2025), and NE-1 of the OLA 2027 study, which learns a neural priority with an
-evolution strategy. Torso decompositions come from structure-guided MaxSAT solving (Bannach and Hecher 2024) and
-were posed as an optimisation problem by ESA's SpOC-3. Weight and node perturbation are standard learning rules for
-networks without backpropagation (Williams 1992; Werfel, Xie and Seung 2005; Fiete and Seung 2006); rank utilities
-and mirrored sampling come from evolution strategies (Wierstra et al. 2014; Salimans et al. 2017); adaptive
-thresholds are intrinsic plasticity (Triesch 2005). Spiking networks have been used for graph algorithms and
-constraint problems (Hamilton, Mintz and Schuman 2019; Aimone et al. 2021; Davies et al. 2021); none of that work,
-as far as a search on 15 November 2026 found, treats vertex elimination, treewidth or torso decompositions.
-Gradient-boosted trees as function approximators inside policy learning also exist (Gradient Boosting Reinforcement
-Learning, Fuhrer, Tessler and Dalal 2024).
+Torso decompositions come from structure-guided MaxSAT solving (Bannach and Hecher 2024), where the torso is solved by
+dynamic programming over its tree decomposition and the rest by a subsolver; ESA's SpOC-3 posed them as a
+bi-objective optimisation problem, and Bannach, Grover and Hecher (2024) relate the structure of such reductions to
+neuromorphic and quantum accelerators. Elimination orderings by greedy potentials are classical (min-degree,
+min-fill; Bodlaender and Koster 2010), as are the elimination tree and its computation (Liu 1990) and the filled graph
+(Rose, Tarjan and Lueker 1976). That the union of the bags of a connected subtree of a tree decomposition has a torso
+covered by the restricted decomposition is folklore of graph minor theory; what is new here is to use it as a
+readout: every ordering's decomposition searched, for all widths in one pass, as part of an optimisation method.
+Learned elimination policies exist: a graph-convolutional policy trained by reinforcement learning for treewidth
+(Khakhulin, Schutski and Oseledets 2019), reinforcement learning for fill-in (ReFill, 2025), and NE-1 of the OLA 2027
+study. Weight and node perturbation are standard learning rules for networks without backpropagation (Williams 1992;
+Werfel, Xie and Seung 2005; Fiete and Seung 2006); rank utilities and mirrored sampling come from evolution
+strategies (Wierstra et al. 2014; Salimans et al. 2017); adaptive thresholds are intrinsic plasticity (Triesch 2005).
+Spiking networks have been used for graph algorithms and constraint problems (Hamilton, Mintz and Schuman 2019;
+Aimone et al. 2021; Davies et al. 2021); as far as a search on 15 and 17 November 2026 found, none treats vertex
+elimination, treewidth or torso decompositions. Gradient-boosted trees as policy approximators also exist (Gradient
+Boosting Reinforcement Learning, Fuhrer, Tessler and Dalal 2024).
 
-To my knowledge the following are new: torso extraction (the proposition, the one-pass algorithm for all widths,
-and its use as the readout of a search); the formulation of elimination with fill-in as a spiking network with
+To my knowledge new: torso extraction as a readout (Propositions 1 and 2 as used here, the one-pass algorithm for
+all widths, the verification of claims); the formulation of elimination with fill-in as a spiking network with
 coincidence-based structural plasticity and its exact event-driven decoder; the fill-bound and outside-share inputs;
 per-width threshold plasticity with sharing between widths. The references are to be checked against the sources
 before the thesis text is final.
 
 ## 8. Limitations
 
-The potential is learned per instance; nothing is transferred between instances. The development and test instances
-come from three generators, two of which rewire one template each. The neuromorphic claim is about the formulation
-and its simulation, not about hardware. The proposition gives no guarantee on the cap of 500 for the head, which
-matters on the large family and is handled by exact evaluation. Results so far are development runs of minutes on a
-machine that is not the campaign server; phase A repeats them there at the campaign's budgets.
+The potential is learned per instance; nothing is transferred between instances. The test families come from the
+generators of the development instances, two of them rewirings of one template each; the PACE family adds graphs of
+other origins, but sparse ones of small treewidth. Two of the three competitors' methods are re-runs built from
+descriptions, not their code; the only comparison with their own results is the ESA leaderboard, on three instances.
+The neuromorphic claim is about the formulation and its simulation, not about hardware, and the precision a learned
+network needs varies from run to run (section 4). The method's settings were chosen on the development instances,
+whose generators also made the test families. On the large synthetic family the nine earlier methods are weak: the
+start alone beats their first hour (section 6.6), so a win there says more about the readout and the classical
+starts than about learning, which the start anchor separates. The development numbers are short runs on a machine
+that is not the campaign server; phase A repeats them there at the campaign's budgets.

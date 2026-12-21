@@ -2,6 +2,11 @@
 # Every CPU variant of config300.py for a few seconds on one development
 # instance, then a resume: each must start, bank a valid submission, stop at
 # its level and continue from its checkpoint. (install300.sh runs this.)
+#   thesis300/tests/smoke300.sh [instance]          default synth-4, two sessions to 6 and 10 CPU-seconds
+#   SMOKE_UNTIL="30 45" thesis300/tests/smoke300.sh zz-dense-check
+#                                                   longer sessions, for graphs where a method needs more than
+#                                                   a few seconds to start (the CMA-ES stand-in's eigenvectors
+#                                                   take about 15 s at n = 3,706)
 set -u
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(dirname "$DIR")"
@@ -11,9 +16,10 @@ PY="${CAMPAIGN_PYTHON:-python3}"
 INST="${1:-synth-4}"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-"$PY" - "$T" "$INST" "$PY" <<'PYEOF'
+"$PY" - "$T" "$INST" "$PY" "${SMOKE_UNTIL:-6 10}" <<'PYEOF'
 import json, os, subprocess, sys
 t, inst, py = sys.argv[1], sys.argv[2], sys.argv[3]
+untils = [float(x) for x in sys.argv[4].split()]
 sys.path.insert(0, "thesis300")
 import config300 as C
 fail = 0
@@ -26,7 +32,7 @@ for name, v in C.VARIANT.items():
     for k, val in sorted(v["params"].items()):
         base += ["--param", f"{k}={json.dumps(val)}"]
     ok = True
-    for until in (6, 10):
+    for until in untils:
         r = subprocess.run(base + ["--until-budget", str(until)], capture_output=True, text=True)
         if r.returncode != 0:
             ok = False

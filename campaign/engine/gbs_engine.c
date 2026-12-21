@@ -701,3 +701,15 @@ int te_gbs_torsos(const G *g, const int32_t *perm, const int32_t *deg, const int
 
 /* The archive's best head size for every width 0..MAX_TW (n where it holds none). */
 void te_gbs_arch_best(const A *a, int32_t *out) { memcpy(out, a->best_t, sizeof(int32_t) * (MAX_TW + 1)); }
+
+/* The ordering behind one claim: the torso that te_gbs_torsos reports for width w, written out as
+ * [V - X][T'][A] in out. Returns its head size (n, out untouched, if the decomposition holds no torso for w).
+ * The proposition guarantees its suffix; whether its head respects the cap of 500 only an evaluation can
+ * tell, which is what the caller does before it relies on the claim. */
+int te_gbs_torso_at(const G *g, const int32_t *perm, const int32_t *deg, int w, int32_t *out) {
+    const int n = g->n;
+    if (w < 0 || w > MAX_TW) return n;
+    te_gbs_torsos(g, perm, deg, NULL, 0, NULL, NULL, NULL, NULL);
+    if (X_bsize[w] <= 0 || X_btop[w] < 0) return n;
+    return x_build(g, perm, X_btop[w], X_bwat[w], out);
+}

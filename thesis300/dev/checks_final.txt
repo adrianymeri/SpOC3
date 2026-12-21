@@ -1,0 +1,5 @@
+each was re-scored twice more after the runs. `validate.py` (the esa_eval port, together with an independent
+set-based walk that shares no code with it) agrees with all 50 submissions of the final runs and finds every vector
+legal; ESA's own published evaluation code (`graph_torso_udp` of `py_small.py`, `py_medium.py` and `py_large.py`,
+unmodified, their SHA-256 checked) gives the same score to the unit for all 50 and for the 9 submissions of the
+readout controls, and none of the 59 has a vector over the cap (`dev/validate_final.log`, `dev/esa_official_final.log`).

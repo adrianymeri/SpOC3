@@ -11,10 +11,16 @@ levels/L<h>h.json} and writes
                                 the run had when it stopped at that level
     results/table_test.csv      the sheet's layout for the test set: instance,
                                 level, one column per method of the main table
-    results/table_dev.csv       development set: GBS and its ablations by level
-    results/table_ablation.csv  test subset: GBS and its ablations by level
-    results/table_seeds.csv     test subset: seeds 1..3 of GBS, NE-1 and NE-2
-    results/official.csv        GBS on the ESA instances: score over CPU time
+    results/table_dev.csv       development set: the thesis method, its ablations and the readout controls by level
+    results/table_ablation.csv  test subset: the thesis method and its ablations by level
+    results/table_readout.csv   test subset: the thesis method, NE-1 and NE-2 without and with the readout
+    results/table_seeds.csv     test subset: seeds 1..3 of the thesis method, NE-1 and NE-2
+    results/table_seeds_all.csv test set: seeds 1..5 of the thesis method
+    results/table_pace.csv      PACE 2017 family: every method by level, with the exact treewidth
+    results/pace_endpoint.csv   PACE 2017 family: every method's endpoint width against the exact treewidth
+    results/table_start.csv     the thesis method's start (before any learning, with and without the readout)
+                                against its own score and the best other method's at every level
+    results/official.csv        the thesis method on the ESA instances: score over CPU time
     results/STATUS.txt          the terminal view (thesis300/status300.sh)
 
 A level's score. When a run stops at a level the supervisor stores the
@@ -187,7 +193,9 @@ def archive_level(key):
 _engines = {}
 
 
-def engine_score(inst, best):
+def engine_score(inst, best, with_endpoint=False):
+    """The submission's score by the campaign engine (None if it is not a valid submission); with
+    with_endpoint also the width of its vector with t = 0 (None if it has none)."""
     import numpy as np
     import torso_engine as te
     eng = _engines.get(inst)
@@ -198,13 +206,17 @@ def engine_score(inst, best):
     pts = []
     dvs = best.get("decisionVector", [])
     if len(dvs) > 20:
-        return None
+        return (None, None) if with_endpoint else None
     for dv in dvs:
         p = np.asarray(dv[:-1], dtype=np.int32)
         if len(p) != eng.n or not eng.is_perm(p):
-            return None
+            return (None, None) if with_endpoint else None
         pts.append((eng.fitness(p, int(dv[-1])), int(dv[-1])))
-    return -int(te.hv_points(pts, eng.n))
+    score = -int(te.hv_points(pts, eng.n))
+    if not with_endpoint:
+        return score
+    ends = [w for w, t in pts if t == 0 and w <= te.MAX_TW]
+    return score, (min(ends) if ends else None)
 
 
 def esa_score(inst, best):
@@ -239,9 +251,9 @@ def verify_file(inst, variant, tag, path, esa_until):
             v = {"mtime": mt, "claimed": 0, "engine": 0, "engine_ok": True, "esa": 0, "esa_ok": True,
                  "esa_checked": "nothing to score"}
         else:
-            es = engine_score(inst, best)
+            es, ep = engine_score(inst, best, with_endpoint=True)
             v = {"mtime": mt, "claimed": claimed, "engine": es, "engine_ok": es is not None and es == claimed,
-                 "esa": None, "esa_ok": None, "esa_checked": None}
+                 "endpoint": ep, "esa": None, "esa_ok": None, "esa_checked": None}
         write_json(vpath, v)
     if v.get("esa_ok") is None and time.time() < esa_until:
         best = best or read_json(path)
@@ -323,6 +335,7 @@ def collect(esa_seconds=ESA_SECONDS):
     for _, r, tag, path, lv in todo:
         v = verify_file(r["instance"], r["variant"], tag, path, esa_until) or {}
         lv["engine_ok"], lv["esa_ok"] = v.get("engine_ok"), v.get("esa_ok")
+        lv["endpoint"] = v.get("endpoint")
     cur = []
     for r in runs:
         bp = os.path.join(C.run_dir(r["instance"], r["variant"]), "best.json")
@@ -343,6 +356,27 @@ def cell(by, inst, variant, h):
         return ""
     lv = r["levels"].get(h)
     return "" if lv is None else lv["score"]
+
+
+def start_score(by, inst, variant):
+    """The score a run has before it has learned anything: the "init" row of its anytime curve. For the
+    thesis method that is its starting orderings (min-degree with random ties, clique-quota constructions,
+    the two classical rules as networks), each banked with the readout; for its no-extraction ablation the
+    same orderings without the readout."""
+    r = by.get((inst, variant))
+    if r is None:
+        return None
+    return next((sc for bud, w, sc, kind in r["rows"] if kind == "init" and sc != 0), None)
+
+
+def best_other(by, inst, h, variants):
+    """The best score among `variants` at level h, the method that has it, and how many have the level."""
+    vals = [(cell(by, inst, m, h), m) for m in variants]
+    vals = [(v, m) for v, m in vals if isinstance(v, (int, float))]
+    if not vals:
+        return None, "", 0
+    v, m = min(vals)
+    return v, m, len(vals)
 
 
 def complete_level(by, keys, levels):
@@ -440,6 +474,59 @@ def build(esa_seconds=ESA_SECONDS):
     # the readout control: the two strongest earlier methods without and with the thesis method's readout
     ctl = [C.PROPOSED] + [v for x in C.READOUT_CONTROLS for v in (x[:-1], x) if v in C.VARIANT]
     simple_table("table_readout.csv", C.SUBSET, ctl, C.LEVELS_H)
+    # the PACE family: every method, and the endpoint (the width of the point with t = 0) against the exact treewidth
+    pace_levels = sorted(set(h for ph in C.PHASES if ph["name"] == "P" for h in ph["levels_h"]))
+    rows = []
+    for h in pace_levels:
+        for k, inst in enumerate(C.PACE, 1):
+            vals = []
+            for m in C.TABLE_METHODS:
+                if C.VARIANT[m].get("gpu") and h not in C.GPU_LEVELS_H:
+                    vals.append("—")
+                else:
+                    vals.append(cell(by, inst, m, h))
+            if any(v != "" and v != "—" for v in vals):
+                rows.append([k, inst, C.PACE_TREEWIDTH.get(inst), h] + vals)
+    write_csv(os.path.join(C.RESULTS, "table_pace.csv"),
+              ["#", "instance", "treewidth", "level_h"] + [C.LABEL[m] for m in C.TABLE_METHODS], rows)
+    rows = []
+    for h in pace_levels:
+        for inst in C.PACE:
+            vals = []
+            for m in C.TABLE_METHODS:
+                r = by.get((inst, m))
+                lv = None if r is None else r["levels"].get(h)
+                vals.append("" if lv is None or lv.get("endpoint") is None else lv["endpoint"])
+            if any(v != "" for v in vals):
+                rows.append([inst, C.PACE_TREEWIDTH.get(inst), h] + vals)
+    write_csv(os.path.join(C.RESULTS, "pace_endpoint.csv"),
+              ["instance", "exact_treewidth", "level_h"] + [C.LABEL[m] for m in C.TABLE_METHODS], rows)
+
+    # table_start.csv: the thesis method before any learning (start_score), without the readout where the
+    # no-extraction ablation ran, its own score and the best other method's at every level. How much of the
+    # lead the classical starting orderings and the readout give before the network has learned anything.
+    others = [m for m in C.TABLE_METHODS if m != C.PROPOSED]
+    noext = f"{C.PROPOSED}-noextract"
+    rows = []
+    for inst in C.DEV + C.TEST + C.PACE:
+        st0 = start_score(by, inst, C.PROPOSED)
+        if st0 is None:
+            continue
+        st1 = start_score(by, inst, noext)
+        lv_all = sorted(set(C.LEVELS_H + C.SUBSET_LEVELS_H))
+        for h in lv_all:
+            own = cell(by, inst, C.PROPOSED, h)
+            bo, bm, cnt = best_other(by, inst, h, others)
+            if own == "" and bo is None:
+                continue
+            rows.append([inst, "test" if inst in C.TEST else ("pace" if inst in C.PACE else "dev"), C.FAMILY[inst], h,
+                         st0, "" if st1 is None else st1, own, "" if bo is None else bo,
+                         C.LABEL.get(bm, bm), cnt, "" if bo is None else ("yes" if st0 < bo else "no")])
+    write_csv(os.path.join(C.RESULTS, "table_start.csv"),
+              ["instance", "set", "family", "level_h", f"{C.NAME} start (readout, before learning)",
+               f"{C.NAME} start without the readout", f"{C.NAME} at the level", "best other method at the level",
+               "best other method", "other methods with the level", "start already better"], rows)
+
     # every seed of the thesis method on the whole test set
     allseeds = [C.PROPOSED] + [f"{C.PROPOSED}@{k}" for k in C.SEEDS_ALL if f"{C.PROPOSED}@{k}" in C.VARIANT]
     simple_table("table_seeds_all.csv", C.TEST, allseeds, C.LEVELS_H)
@@ -449,7 +536,7 @@ def build(esa_seconds=ESA_SECONDS):
     seeds = [v for v in seeds if v in C.VARIANT]
     simple_table("table_seeds.csv", C.SUBSET, seeds, C.LEVELS_H)
 
-    # official.csv: GBS on the ESA instances over CPU time
+    # official.csv: the thesis method on the ESA instances over CPU time
     marks = [1, 2, 4, 8, 24, 72, 168, 336, 621.5, 720, 1000]
     rows = []
     for inst, variant in C.LONG_RUNS:
@@ -533,13 +620,38 @@ def status_txt(runs, by, sup, B):
         out.append("")
 
     ctl = [C.PROPOSED] + [v for x in C.READOUT_CONTROLS for v in (x[:-1], x) if v in C.VARIANT]
-    block("DEVELOPMENT SET, GBS and its ablations", C.DEV, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
+    block("DEVELOPMENT SET, the thesis method and its ablations", C.DEV, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
     block("DEVELOPMENT SET, the readout control", C.DEV, [C.PROPOSED] + C.READOUT_CONTROLS, C.LEVELS_H)
     block("TEST SET, all methods", C.TEST, C.TABLE_METHODS, C.LEVELS_H, by_family=True)
-    block("TEST SUBSET, GBS and its ablations", C.SUBSET, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
+    # the start anchor: does the thesis method's start alone (classical orderings with the readout, before
+    # any learning) already beat the best of the other CPU methods? At the highest level complete for them.
+    oth = [m for m in C.TABLE_METHODS if m != C.PROPOSED and not C.VARIANT[m].get("gpu")]
+    L = complete_level(by, [(i, v) for i in C.TEST for v in oth + [C.PROPOSED]], C.LEVELS_H)
+    if L is not None:
+        parts, tot, cnt = [], 0, 0
+        for fam in C.FAMILIES:
+            k = n = 0
+            for i in C.TEST:
+                if C.FAMILY[i] != fam:
+                    continue
+                s0 = start_score(by, i, C.PROPOSED)
+                bo = best_other(by, i, L, oth)[0]
+                if s0 is None or bo is None:
+                    continue
+                n += 1
+                k += s0 < bo
+            parts.append(f"{fam} {k}/{n}")
+            tot += k
+            cnt += n
+        out.append(f"START ANCHOR: {C.NAME}'s start alone (classical orderings with the readout, before any learning) "
+                   f"beats the best other CPU method at {L:g} h on {tot} of {cnt} test instances ({', '.join(parts)}); "
+                   f"results/table_start.csv")
+        out.append("")
+    block("PACE 2017 FAMILY, all methods", C.PACE, C.TABLE_METHODS, C.SUBSET_LEVELS_H)
+    block("TEST SUBSET, the thesis method and its ablations", C.SUBSET, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
     block("TEST SUBSET, the readout control", C.SUBSET, ctl, C.LEVELS_H)
 
-    out.append("ESA INSTANCES, long runs of GBS: score, CPU-hours, virtual rank; the board's top entry")
+    out.append(f"ESA INSTANCES, long runs of {C.NAME}: score, CPU-hours, virtual rank; the board's top entry")
     for inst, variant in C.LONG_RUNS:
         r = by.get((inst, variant))
         top = B.get(inst, [(None, "")])[0]

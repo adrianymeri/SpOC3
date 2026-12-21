@@ -45,7 +45,7 @@ $PY "$CAMP/tests/test_gbs_decoder.py" > "$DIR/state/test_gbs_decoder.log" 2>&1 &
 $PY "$CAMP/tests/test_gbs_extract.py" > "$DIR/state/test_gbs_extract.log" 2>&1 && ok "torso extraction: tree, heads, extracted orderings, esa_eval; same seed, same run (thesis300/state/test_gbs_extract.log)" \
   || die "extraction test failed: see thesis300/state/test_gbs_extract.log"
 
-echo "== 4. the 300 test instances"
+echo "== 4. the 300 test instances and the PACE 2017 family"
 JOBS=$(( cores > 8 ? 8 : (cores > 1 ? cores - 1 : 1) ))
 if $PY "$DIR/generate300.py" --check > "$DIR/state/generate300.log" 2>&1; then
   ok "data300/ is already there and matches the manifest"
@@ -54,6 +54,12 @@ else
   $PY "$DIR/generate300.py" --jobs "$JOBS" >> "$DIR/state/generate300.log" 2>&1 \
     && ok "300 test instances built; every file matches thesis300/instances300.json byte for byte" \
     || die "the test instances do not match the manifest: see thesis300/state/generate300.log and thesis300/README.md (copy the archive instead)"
+fi
+
+if $PY "$DIR/pace300.py" > "$DIR/state/pace300.log" 2>&1; then
+  ok "33 PACE 2017 instances built in data_pace/; every file matches thesis300/instances_pace.json"
+else
+  die "the PACE instances do not match the manifest: see thesis300/state/pace300.log"
 fi
 
 echo "== 5. instance structure caches (spectral coordinates, twins, cliques)"

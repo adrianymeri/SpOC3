@@ -11,6 +11,9 @@ Instances
                       checked by generate300.py against instances300.json)
     subset            the first 30 test instances of each family: ablations
                       and repeated seeds run on these 90
+    PACE family       33 treewidth instances of PACE 2017 (n >= 500, treewidth
+                      <= 500; thesis300/pace300.py, instances_pace.json): graphs
+                      that none of the generators made, locked like the test set
 
 Variants (a run is one variant on one instance, in runs/<instance>/<variant>)
     the eight CPU methods of the OLA 2027 campaign, unchanged
@@ -27,13 +30,15 @@ current one, so a complete table exists at every level.
     A  development     gbs, its ablations and the readout controls on the development set (1 and 2 h)
     B  test            the eight CPU methods and gbs on the 300 test instances (1, 2, 4, 8 h);
                        cuda_torso on the GPU (1, 2, 4 h)
+    P  PACE            the eight CPU methods and gbs on the 33 PACE instances (1, 2, 4 h);
+                       cuda_torso on the GPU (1, 2, 4 h)
     C  ablations       the ablations on the subset (1, 2, 4 h)
     R  readout         NE-1 and NE-2 with the readout on the subset (1, 2, 4 h)
     D  seed 2          gbs, NE-1 and NE-2 with a second seed on the subset (1, 2, 4, 8 h)
     G  seeds 2 to 5    gbs alone on all 300 test instances (1 and 2 h)
     E  dev, longer     gbs on the development set up to the OLA campaign's levels
     F  seed 3          NE-1 and NE-2 (and gbs beyond 2 h) with a third seed on the subset, if time remains
-B, C, R, D, G and F touch the test set and wait for thesis300/state/TEST_UNLOCKED,
+B, P, C, R, D, G and F touch the test set and wait for thesis300/state/TEST_UNLOCKED,
 which thesis300/unlock_test.sh writes together with the commit that is then
 frozen. While they wait, E runs.
 
@@ -51,6 +56,7 @@ REPO = os.path.dirname(HERE)
 CAMPAIGN = os.path.join(REPO, "campaign")
 DATA = os.path.join(REPO, "data")
 DATA300 = os.path.join(REPO, "data300")
+DATA_PACE = os.path.join(REPO, "data_pace")
 RUNS = os.path.join(HERE, "runs")
 RESULTS = os.path.join(HERE, "results")
 STATE = os.path.join(HERE, "state")
@@ -85,20 +91,32 @@ for _f in FAMILIES:
     for _k in range(1, PER_FAMILY + 1):
         FAMILY[f"{LETTER[_f]}{_k:03d}"] = _f
 N_VERTICES = {"small": 1357, "medium": 1399, "large": 2426}
-INSTANCES = DEV + TEST
+
+# the out-of-family test family (thesis300/pace300.py): frozen in instances_pace.json, built into data_pace/
+import json as _json
+_PACE_DOC = _json.load(open(os.path.join(HERE, "instances_pace.json")))
+PACE = [r["name"] for r in _PACE_DOC["instances"]]
+PACE_TREEWIDTH = {r["name"]: r["treewidth"] for r in _PACE_DOC["instances"]}
+for _i in PACE:
+    FAMILY[_i] = "pace"
+INSTANCES = DEV + TEST + PACE
 
 
 def is_test(name):
     return name in _TEST_SET
 
 
-_TEST_SET = set(TEST)
+_TEST_SET = set(TEST) | set(PACE)
+_PACE_SET = set(PACE)
 
 
 TEST_DIR = DATA300
+PACE_DIR = DATA_PACE
 
 
 def instance_path(name):
+    if name in _PACE_SET:
+        return os.path.join(PACE_DIR, name + ".gr")
     return os.path.join(TEST_DIR if name in _TEST_SET else DATA, name + ".gr")
 
 
@@ -143,21 +161,25 @@ for _s in SEEDS_ALL:
     VARIANT[f"gbs@{_s}"] = {"method": "gbs", "params": {}, "seed": _s}
 VARIANT[GPU_METHOD] = {"method": GPU_METHOD, "params": {}, "seed": 1, "gpu": True}
 
+# Labels say what runs. Of the competitors' methods only cuda-torso (jakeforsey's) was published as code;
+# the other two are re-runs built from what their authors described (PROTOCOL.md, section 3).
+NAME = "SpikeTorso"                     # the thesis method; its key in the code is "gbs"
 LABEL = {
-    "fcmaes": "fcmaes", "hri": "Team HRI", "cuda_torso": "Spacekangaroos", "hc": "Hill Climbing",
+    "fcmaes": "CMA-ES stand-in (fcmaes recipe)", "hri": "Team HRI (re-implemented)",
+    "cuda_torso": "cuda-torso (jakeforsey), GPU", "hc": "Hill Climbing",
     "ea1": "EA-1 MEMETIC-PERM", "ea2": "EA-2 TORSO-QD", "nsga2": "EA-3 NSGA-II",
-    "ne1": "NE-1 ANE", "ne2": "NE-2 AQD-NE", "gbs": "GBS",
+    "ne1": "NE-1 ANE", "ne2": "NE-2 AQD-NE", "gbs": NAME,
     "ne1x": "NE-1 + torso readout", "ne2x": "NE-2 + torso readout",
-    "gbs-noextract": "GBS, no torso extraction", "gbs-noplastic": "GBS, no plasticity",
-    "gbs-nogrow": "GBS, no growth", "gbs-nopolish": "GBS, no polishing",
-    "gbs-linear": "GBS, weight perturbation only", "gbs-trees": "GBS, with boosted trees",
-    "gbs-nospike": "GBS, no spike timing", "gbs-nofill": "GBS, no fill inputs",
+    "gbs-noextract": f"{NAME}, no torso extraction", "gbs-noplastic": f"{NAME}, no plasticity",
+    "gbs-nogrow": f"{NAME}, no growth", "gbs-nopolish": f"{NAME}, no polishing",
+    "gbs-linear": f"{NAME}, weight perturbation only", "gbs-trees": f"{NAME}, with boosted trees",
+    "gbs-nospike": f"{NAME}, no spike timing", "gbs-nofill": f"{NAME}, no fill inputs",
 }
 for _m in SEEDED:
     for _s in SEEDS_EXTRA:
         LABEL[f"{_m}@{_s}"] = f"{LABEL[_m]}, seed {_s}"
 for _s in SEEDS_ALL:
-    LABEL[f"gbs@{_s}"] = f"GBS, seed {_s}"
+    LABEL[f"gbs@{_s}"] = f"{NAME}, seed {_s}"
 # columns of the main table, in the sheet's order
 TABLE_METHODS = ["fcmaes", "hri", "cuda_torso", "hc", "ea1", "ea2", "nsga2", "ne1", "ne2", "gbs"]
 
@@ -174,27 +196,31 @@ DEV_LONG_LEVELS_H = [12, 16, 20]        # phase E
 UNLOCK = "TEST_UNLOCKED"                # file in state/ that opens the test set
 
 PHASES = [
-    {"name": "A", "title": "development set: GBS, its ablations and the readout controls",
+    {"name": "A", "title": "development set: the thesis method, its ablations and the readout controls",
      "keys": [(i, v) for i in DEV for v in [PROPOSED] + ABLATIONS + READOUT_CONTROLS],
      "levels_h": SHORT_LEVELS_H, "locked": False},
     {"name": "B", "title": "test set: every CPU method on the 300 instances",
      "keys": [(i, v) for i in TEST_ORDER for v in BASELINES_CPU + [PROPOSED]], "levels_h": LEVELS_H, "locked": True},
-    {"name": "C", "title": "test subset: ablations of GBS",
+    {"name": "P", "title": "PACE 2017 family: every CPU method on the 33 instances",
+     "keys": [(i, v) for i in PACE for v in BASELINES_CPU + [PROPOSED]], "levels_h": SUBSET_LEVELS_H, "locked": True},
+    {"name": "C", "title": "test subset: ablations of the thesis method",
      "keys": [(i, v) for i in SUBSET_ORDER for v in ABLATIONS], "levels_h": SUBSET_LEVELS_H, "locked": True},
     {"name": "R", "title": "test subset: NE-1 and NE-2 with the torso readout",
      "keys": [(i, v) for i in SUBSET_ORDER for v in READOUT_CONTROLS], "levels_h": SUBSET_LEVELS_H, "locked": True},
-    {"name": "D", "title": "test subset: seed 2 of GBS, NE-1 and NE-2",
+    {"name": "D", "title": "test subset: seed 2 of the thesis method, NE-1 and NE-2",
      "keys": [(i, f"{m}@2") for i in SUBSET_ORDER for m in SEEDED], "levels_h": LEVELS_H, "locked": True},
-    {"name": "G", "title": "test set: seeds 2 to 5 of GBS on all 300 instances",
+    {"name": "G", "title": "test set: seeds 2 to 5 of the thesis method on all 300 instances",
      "keys": [(i, f"gbs@{k}") for i in TEST_ORDER for k in SEEDS_ALL], "levels_h": SHORT_LEVELS_H, "locked": True},
-    {"name": "E", "title": "development set: GBS at the OLA campaign's longer levels",
+    {"name": "E", "title": "development set: the thesis method at the OLA campaign's longer levels",
      "keys": [(i, PROPOSED) for i in DEV_SYNTH], "levels_h": LEVELS_H + DEV_LONG_LEVELS_H, "locked": False},
-    {"name": "F", "title": "test subset: seed 3 of GBS, NE-1 and NE-2 (if time remains)",
+    {"name": "F", "title": "test subset: seed 3 of the thesis method, NE-1 and NE-2 (if time remains)",
      "keys": [(i, f"{m}@3") for i in SUBSET_ORDER for m in SEEDED], "levels_h": LEVELS_H, "locked": True},
 ]
 # long runs: one core each from the end of phase A (their first 8 h are phase A's) to END
 LONG_RUNS = [(i, PROPOSED) for i in OFFICIAL]
-GPU_KEYS = [(i, GPU_METHOD) for i in TEST_ORDER]     # locked like phase B
+# locked like phase B; a GPU round visits the 300 first, then the PACE family. An instance listed in
+# state/gpu_skip (one name per line) is left out, for a run the GPU cannot hold.
+GPU_KEYS = [(i, GPU_METHOD) for i in TEST_ORDER + PACE]
 
 # ------------------------------------------------------------------- layout
 RESERVED_CORES = 1                # the supervisor, the aggregator, cuda-torso's host process
@@ -218,9 +244,16 @@ if os.environ.get("THESIS300_TEST"):
     _lv = [float(x) / 3600 for x in os.environ.get("THESIS300_TEST_LEVELS_S", "8,16").split(",")]
     _dev = os.environ.get("THESIS300_TEST_DEV", "small-graph,synth-1").split(",")
     _test = os.environ.get("THESIS300_TEST_TEST", "synth-2,synth-4").split(",")
+    _pace = [x for x in os.environ.get("THESIS300_TEST_PACE", "synth-3").split(",") if x]
     TEST_DIR = DATA
+    PACE_DIR = DATA
+    PACE = _pace
+    _PACE_SET.clear()
     _TEST_SET.clear()
-    _TEST_SET.update(_test)
+    _TEST_SET.update(_test + _pace)
+    for _i in _pace:
+        FAMILY[_i] = "pace"
+    PACE_TREEWIDTH = {_i: None for _i in _pace}
     _base = os.environ.get("THESIS300_TEST_BASELINES", "hc,ne1").split(",")
     _abl = os.environ.get("THESIS300_TEST_ABLATIONS", "gbs-noextract").split(",")
     _ctl = [x for x in os.environ.get("THESIS300_TEST_CONTROLS", "ne1x").split(",") if x]
@@ -242,7 +275,7 @@ if os.environ.get("THESIS300_TEST"):
     TEST_ORDER = _test
     SUBSET = _test[:1]
     SUBSET_ORDER = SUBSET
-    INSTANCES = DEV + TEST
+    INSTANCES = DEV + TEST + PACE
     _title = {ph["name"]: ph["title"] for ph in PHASES}
     PHASES = [
         {"name": "A", "title": _title["A"],
@@ -250,6 +283,8 @@ if os.environ.get("THESIS300_TEST"):
          "levels_h": SHORT_LEVELS_H, "locked": False},
         {"name": "B", "title": _title["B"], "keys": [(i, v) for i in TEST for v in BASELINES_CPU + [PROPOSED]],
          "levels_h": LEVELS_H, "locked": True},
+        {"name": "P", "title": _title["P"], "keys": [(i, v) for i in PACE for v in BASELINES_CPU + [PROPOSED]],
+         "levels_h": SUBSET_LEVELS_H, "locked": True},
         {"name": "C", "title": _title["C"], "keys": [(i, v) for i in SUBSET for v in ABLATIONS],
          "levels_h": SUBSET_LEVELS_H, "locked": True},
         {"name": "R", "title": _title["R"], "keys": [(i, v) for i in SUBSET for v in READOUT_CONTROLS],
@@ -263,7 +298,7 @@ if os.environ.get("THESIS300_TEST"):
         {"name": "F", "title": _title["F"], "keys": [], "levels_h": LEVELS_H, "locked": True},
     ]
     LONG_RUNS = [(i, PROPOSED) for i in OFFICIAL]
-    GPU_KEYS = [(i, GPU_METHOD) for i in TEST] if os.environ.get("THESIS300_TEST_GPU") else []
+    GPU_KEYS = [(i, GPU_METHOD) for i in TEST + PACE] if os.environ.get("THESIS300_TEST_GPU") else []
     AGGREGATE_EVERY_S = 20
     HEARTBEAT_STALE_S = 120
     END = os.environ.get("THESIS300_END", "2099-01-01T00:00:00")

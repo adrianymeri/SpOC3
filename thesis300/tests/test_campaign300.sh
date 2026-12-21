@@ -30,12 +30,14 @@ echo "== phase A (development set), test set locked"
 wait_for "^  A .*complete" 600 || fail "phase A did not complete"
 grep -q "test set: LOCKED" "$T/results/STATUS.txt" || fail "test set not locked"
 ls "$T/runs" | grep -q "synth-2" && fail "a run touched the test set while it was locked"
+ls "$T/runs" | grep -q "synth-3" && fail "a run touched the PACE family's stand-in while it was locked"
 echo "== phase E runs while the test set is locked; long runs hold their cores"
 wait_for "^  E .*complete" 600 || fail "phase E did not complete while the test set was locked"
 [ -f "$T/runs/small-graph/gbs/status.json" ] || fail "no long run on small-graph"
 echo "== unlock"
 echo '{"when": "test", "commit": null, "dirty": false}' > "$T/state/TEST_UNLOCKED"
 wait_for "^  B .*complete" 900 || fail "phase B did not complete"
+wait_for "^  P .*complete" 600 || fail "phase P (the PACE family's stand-in) did not complete"
 wait_for "^  C .*complete" 600 || fail "phase C did not complete"
 wait_for "^  R .*complete" 600 || fail "phase R did not complete"
 wait_for "^  D .*complete" 600 || fail "phase D did not complete"
@@ -52,9 +54,17 @@ bad = [r for r in rows if r["source"] != "stored" or r["engine_check"] != "True"
 assert rows and not bad, f"{len(bad)} of {len(rows)} level scores are not stored-and-verified: {bad[:3]}"
 tt = list(csv.DictReader(open(os.path.join(t, "results", "table_test.csv"))))
 assert len(tt) == 4, f"table_test.csv has {len(tt)} rows, expected 2 instances x 2 levels"
-assert all(r["GBS"] not in ("", None) for r in tt), "GBS column incomplete"
+assert all(r["SpikeTorso"] not in ("", None) for r in tt), "SpikeTorso column incomplete"
+tp = list(csv.DictReader(open(os.path.join(t, "results", "table_pace.csv"))))
+assert tp and all(r["SpikeTorso"] not in ("", None) for r in tp), "table_pace.csv incomplete"
+pe = list(csv.DictReader(open(os.path.join(t, "results", "pace_endpoint.csv"))))
+assert pe and all(r["SpikeTorso"] not in ("", None) for r in pe), "pace_endpoint.csv incomplete"
+ts = list(csv.DictReader(open(os.path.join(t, "results", "table_start.csv"))))
+assert ts and all(int(r["SpikeTorso start (readout, before learning)"]) < 0 for r in ts), "table_start.csv incomplete"
+assert {r["set"] for r in ts} >= {"dev", "test", "pace"}, "table_start.csv lacks a set"
 st = open(os.path.join(t, "results", "STATUS.txt")).read()
 assert "ALERTS: none" in st, "alerts in STATUS.txt"
+assert "START ANCHOR:" in st, "no start anchor in STATUS.txt"
 # a level's stored submission is the run's submission at that level
 for r in rows[:6]:
     lf = os.path.join(t, "runs", r["instance"], r["variant"], "levels", f"L{float(r['level_h']):g}h.json")

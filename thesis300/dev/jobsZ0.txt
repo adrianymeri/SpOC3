@@ -1,0 +1,25 @@
+Z_base_s1 small-graph 180 --seed 1
+Z_base_s1 large-graph 180 --seed 1
+Z_base_s1 synth-4 180 --seed 1
+Z_base_s1 synth-2 180 --seed 1
+Z_base_s1 synth-7 180 --seed 1
+Z_base_s1 synth-15 180 --seed 1
+Z_base_s1 synth-8 180 --seed 1
+Z_base_s1 synth-24 180 --seed 1
+Z_base_s1 synth-17 180 --seed 1
+Z_base_s1 synth-10 180 --seed 1
+Z_base_s1 synth-26 180 --seed 1
+Z_base_s1 synth-19 180 --seed 1
+Z_base_s1 synth-12 180 --seed 1
+Z_base_s1 synth-28 180 --seed 1
+Z_base_s1 synth-21 180 --seed 1
+Z_base_s1 synth-14 180 --seed 1
+Z_base_s1 synth-30 180 --seed 1
+Z600_s1 large-graph 600 --seed 1
+Z_base_s2 synth-4 180 --seed 2
+Z_trees_s1 synth-1 180 --param gbdt=true --seed 1
+Z_trees_s1 synth-6 180 --param gbdt=true --seed 1
+Z_noextract_s1 synth-4 180 --param extract=false --seed 1
+Z_noplastic_s1 synth-1 180 --param plastic=false --seed 1
+Z_noplastic_s1 synth-6 180 --param plastic=false --seed 1
+Z_nogrow_s1 synth-4 180 --param grow=false --seed 1

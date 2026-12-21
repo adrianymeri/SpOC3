@@ -14,8 +14,14 @@ instances of the three families:
      reaches the width it claims with the head it claims (or a smaller one);
   4. the same holds under esa_eval.py, the port of ESA's evaluator (a sample);
   5. on a connected graph the extraction never does worse than reading the ordering at its end;
+  3b. the ordering behind one claim (te_gbs_torso_at) has the claimed head and reaches the claimed width;
   6. a rollout with a forced head (the growth arm's move) begins with exactly that head, in order, and
-     its step degrees are the engine's.
+     its step degrees are the engine's;
+  7. exhaustively, on small random graphs (6 to 8 vertices, connected or not): the exact front is the
+     best head per width over ALL orderings read at their end, which is how the score reads them. For
+     every ordering and every width the extraction never claims a head smaller than that optimum
+     (it cannot invent a torso), on a connected graph never a larger one than the ordering's own end,
+     and every ordering it writes out reaches the width and the head it claims.
 
 Then, for one small instance: two runs of the method with the same seed for the same number of steps
 end in the same archive and the same state; a run that is checkpointed and restored in the middle ends
@@ -156,6 +162,18 @@ def check_instance(inst, g):
                 if tstar[w] > staircase_t_at(sw, st, w, n):
                     bad += 1
                     print(f"  {inst} [{kind}]: extraction worse than the ordering's end at width {w}")
+        # 3b. the ordering behind one claim (te_gbs_torso_at, what the method verifies its keys with): the same
+        # head as the claim, and its suffix reaches the width whenever its head respects the cap
+        for w in widths:
+            t_at, q = dec.torso_at(perm, deg, w)
+            if t_at != tstar[w]:
+                bad += 1
+                print(f"  {inst} [{kind}]: torso_at({w}) gives head {t_at}, the readout claims {tstar[w]}")
+            elif q is not None:
+                d3, f3 = eng.eval(q, abort_cap=False)
+                if not eng.is_perm(q) or (t_at < n and int(d3[t_at:].max(initial=0)) > w):
+                    bad += 1
+                    print(f"  {inst} [{kind}]: the ordering behind the claim at width {w} does not reach it")
         # 3. and 4. the orderings it writes out
         for q, w, t in cands:
             n_out += 1
@@ -192,6 +210,62 @@ def check_instance(inst, g):
             print(f"  {inst}: a rollout with a forced head of {k} is wrong")
     print(f"  {inst}: n={n} connected={conn} {len(orderings)} orderings, {n_out} extracted orderings checked "
           f"({n_esa} also with esa_eval), {n_head} forced heads", flush=True)
+    return bad
+
+
+def check_exhaustive(g, n_graphs=((6, 150), (7, 50), (8, 6))):
+    """Point 7: the extraction against the exact front of small graphs."""
+    import itertools
+    bad = 0
+    total_perms = total_graphs = 0
+    tmp = tempfile.mkdtemp()
+    for n, count in n_graphs:
+        perms = np.array(list(itertools.permutations(range(n))), dtype=np.int32)
+        for gi in range(count):
+            p_edge = float(g.uniform(0.2, 0.85))
+            edges = [(u, v) for u in range(n) for v in range(u + 1, n) if g.random() < p_edge]
+            if not any(v == n - 1 for _, v in edges):            # the file's n is its largest label + 1
+                edges.append((int(g.integers(0, n - 1)), n - 1))
+            path = os.path.join(tmp, f"g{n}_{gi}.gr")
+            with open(path, "w") as f:
+                for u, v in edges:
+                    f.write(f"{u} {v}\n")
+            eng = te.Engine(path)
+            if eng.n != n:
+                continue
+            dec = ge.Decoder(eng, np.zeros((n, 1), dtype=np.float32))
+            nbrs = [eng.neighbours(v) for v in range(n)]
+            conn = connected(n, nbrs)
+            none = np.full(MAXW + 1, n, dtype=np.int32)
+            ends = np.zeros((len(perms), n), dtype=np.int64)      # head at width w, read at the ordering's end
+            stars = np.zeros((len(perms), n), dtype=np.int64)     # ... read by the extraction
+            for k, perm in enumerate(perms):
+                deg = eng.eval(perm, abort_cap=False)[0]
+                sw, st = eng.staircase(deg)
+                cands, tstar = dec.torsos(perm, deg, none, 8)
+                for w in range(n):
+                    ends[k, w] = staircase_t_at(sw, st, w, n)
+                stars[k] = tstar[:n]
+                for q, w, t in cands:
+                    d2 = eng.eval(q, abort_cap=False)[0]
+                    if not eng.is_perm(q) or (t < n and int(d2[t:].max(initial=0)) > w):
+                        bad += 1
+                        print(f"  exhaustive n={n} graph {gi}: an extracted ordering does not reach its claim ({w}, {t})")
+            exact = ends.min(0)
+            if (stars < exact[None, :]).any():
+                bad += 1
+                k, w = np.argwhere(stars < exact[None, :])[0]
+                print(f"  exhaustive n={n} graph {gi}: extraction claims head {stars[k, w]} at width {w}, the optimum is {exact[w]}")
+            if conn and (stars > ends).any():
+                bad += 1
+                print(f"  exhaustive n={n} graph {gi}: extraction worse than an ordering's own end")
+            if conn and not np.array_equal(stars.min(0), exact):
+                bad += 1
+                print(f"  exhaustive n={n} graph {gi}: best extraction over all orderings is not the exact front")
+            total_perms += len(perms)
+            total_graphs += 1
+    print(f"  exhaustive: {total_graphs} random graphs with 6 to 8 vertices, {total_perms:,} orderings, every width: "
+          f"the extraction never beats the exact front and never loses to the ordering's end", flush=True)
     return bad
 
 
@@ -242,6 +316,7 @@ def main():
     t0 = time.time()
     for inst in insts:
         bad += check_instance(inst, g)
+    bad += check_exhaustive(g)
     bad += check_determinism()
     print(f"\n{bad} failures ({time.time() - t0:.0f}s)")
     sys.exit(1 if bad else 0)

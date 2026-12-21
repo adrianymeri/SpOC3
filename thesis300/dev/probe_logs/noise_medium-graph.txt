@@ -1,0 +1,8 @@
+medium-graph: noise-free rollout: front HV 1,728,831, width 229
+   threshold noise 0.001 : front HV -11.704 % (mean of 10), widths 229 to 230
+   threshold noise 0.003 : front HV -28.997 % (mean of 10), widths 231 to 235
+   threshold noise 0.01  : front HV -34.037 % (mean of 10), widths 233 to 243
+   threshold noise 0.03  : front HV -35.925 % (mean of 10), widths 235 to 253
+   threshold noise 0.1   : front HV -39.163 % (mean of 10), widths 252 to 287
+   threshold noise 0.3   : front HV -54.871 % (mean of 10), widths 340 to 392
+   threshold noise 1.0   : front HV -78.002 % (mean of 10), widths 489 to 500

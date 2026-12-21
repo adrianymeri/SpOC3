@@ -1,0 +1,9 @@
+synth-6: 33 orderings; distinct subtree torsos per ordering: median 369; written-out orderings that break the cap: 280 of 11813
+   selected widths where the readout claims more than the ordering's end: 602; of those not real: 46
+   front HV of these orderings at the selected widths: claimed 174,464,888, real 174,172,613, overstated by 292,275 (1.68e-03 of the claimed)
+    ('lin@end', 369, 0, 19, 0)
+    ('spec21', 400, 0, 19, 0)
+    ('spec22', 401, 0, 19, 0)
+    ('spec25', 333, 0, 19, 0)
+    ('spec41', 339, 0, 19, 0)
+    ('spec43', 391, 0, 19, 0)

@@ -1,8 +1,9 @@
 """
-gbsnn.py -- GBS: a spiking elimination network read by torso extraction.
+gbsnn.py -- SpikeTorso: a spiking elimination network read by torso extraction.
 
-(`gbs` is the method's key. Its first version had gradient-boosted trees in
-every neuron's potential; they are now the option `gbdt`, off by default.)
+(`gbs` is the method's key in the code, from its first version, which had
+gradient-boosted trees in every neuron's potential; they are now the option
+`gbdt`, off by default.)
 
 The network (engine/gbs_engine.c). One neuron per vertex. A neuron's membrane
 potential is its threshold offset plus a linear function of its dendritic
@@ -22,7 +23,10 @@ decomposition; every connected part of its elimination tree whose bags are
 small is a torso, wherever in the ordering it lies, and the score reads only
 the one at the ordering's end. Every ordering any arm evaluates is read for
 all widths at once, and each torso that beats the archive is written out as
-an ordering, evaluated exactly and banked.
+an ordering, evaluated exactly and banked. A claim that is not written out can
+belong to an ordering whose head breaks the cap of 500 (on the large family 1
+to 6 per cent of the claims); the keys the plasticity arm keeps are verified
+(verified, te_gbs_torso_at), the fitness of a candidate uses the claims.
 
 Learning. The arms work on the same archive, and a bandit gives each a share
 of the work proportional to the hypervolume it gained per unit of work
@@ -30,9 +34,10 @@ of the work proportional to the hypervolume it gained per unit of work
 run), with a floor:
 
   lin    Weight perturbation. A separable CMA-ES tunes the 22 synaptic
-         weights. The linear network cannot see the target width (it shifts
-         every potential equally), so a candidate is decoded once, and its
-         fitness is the hypervolume its own front, read by the extraction,
+         weights. The linear network sees the target width only through the
+         clique-quota input (the difference degree - target shifts every
+         potential equally), so a candidate is decoded once, at the endpoint,
+         and its fitness is the hypervolume its own front, read by the extraction,
          earns on the strips the archive selects; at the endpoint a rollout
          that keeps the width earns up to one more unit for having fewer
          steps at the top widths. The first run starts at the better of
@@ -42,12 +47,16 @@ run), with a floor:
          a positive factor).
 
   np     Intrinsic plasticity by node perturbation, one width at a time, on
-         the best network found so far for that width (its specialist). Every
+         the best network found so far for that width (its specialist: a
+         network, its thresholds and the target it is decoded at). Every
          neuron's threshold is perturbed with independent noise (mirrored
          pairs); the rollouts are ranked by the head they reach; the
          rank-weighted noise is a step on the thresholds. An improved
          specialist is read at every other width and replaces the specialists
-         it beats there.
+         it beats there. On instances with large cliques the clique-quota
+         input lets even the linear network see the target, so a specialist
+         has two readings (decoded at the target of the rollout that made it
+         the specialist, or at its own width); a round works on the better.
 
   grow   Set-space moves on one width's head: a vertex is taken out of the
          head, the network orders the rest, the move is kept if no step of
@@ -392,9 +401,12 @@ class Search:
         return pol
 
     def my_targets(self, targets):
-        """The linear network is blind to the target width (a shift of every potential), so it is
-        decoded once, at the endpoint; a network with trees is decoded at every target."""
-        return targets if self.gbdt else targets[:1]
+        """The linear network is blind to the target width (a shift of every potential) except through
+        the clique-quota input, so it is decoded once, at the endpoint (or at every target where it sees
+        the target and lin_aware is set); a network with trees is decoded at every target."""
+        if self.gbdt or (self.o.sees_target and self.o.p["lin_aware"]):
+            return targets
+        return targets[:1]
 
     def fitness(self, pol, targets, strip):
         return -self.o.front_value(pol, self.my_targets(targets), strip)[0] / (self.o.n ** 2)
@@ -616,7 +628,7 @@ class GBS(Method):
                 "polish": True, "ls_iters": 400, "ls_window": 24, "p_endpoint": 0.4,
                 "plastic": True, "np_batch": 24, "np_sigma": 0.1, "np_trees": 6, "np_p_endpoint": 0.2,
                 "grow": True, "grow_tries": 48,
-                "extract": True, "extract_max": 4, "share": True,
+                "extract": True, "extract_max": 4, "share": True, "lin_aware": False,
                 "endpoint_shaping": True, "min_share": 0.05, "lin_share": 0.3, "credit_window": 4000.0, "mask": []}
 
     # ------------------------------------------------------------------ setup
@@ -631,6 +643,9 @@ class GBS(Method):
         self.stat = np.ascontiguousarray(np.hstack([S["stat"][:, :4], rw]).astype(np.float32))
         self.ns = self.stat.shape[1]
         self.dec = ge.Decoder(self.eng, self.stat, S["twin"], S["clique"])
+        # the linear network sees the target width only through the clique-quota input, which is zero
+        # for every neuron unless the instance has large cliques
+        self.sees_target = bool(np.any(np.asarray(S["clique"]) >= 0))
         self.nl = self.ns + ge.NLIVE
         self.nf = self.dec.nf
         self.inc = te.Inc(self.eng, 32)
@@ -720,11 +735,11 @@ class GBS(Method):
                 bonus = b
             per.append(v)
             if self.p["plastic"] or self.p["grow"]:
-                if len(targets) == 1:                    # a blind network: its one rollout counts for every width
+                if len(targets) == 1:                    # one rollout: it counts for every width
                     for kk, x in enumerate(ws):
-                        self.note_specialist(pol, x, int(tj[kk]), deg)
+                        self.note_specialist(pol, x, int(tj[kk]), deg, w)
                 else:
-                    self.note_specialist(pol, w, tw, deg)
+                    self.note_specialist(pol, w, tw, deg, w)
         total = float(sum(strip[x] * (n - int(tb[kk])) for kk, x in enumerate(ws))) + bonus
         return total, per
 
@@ -746,26 +761,60 @@ class GBS(Method):
                 self.extract_gains += 1
         return tstar
 
-    def roll(self, pol, w, bias=None, record=False, head=None):
-        """One rollout at target w, banked with its extracted torsos. Returns the head size it reaches
-        at width w (anywhere in its decomposition), its step degrees and its heads for all widths."""
-        perm, deg, bad = self.dec.decode(pol, int(w), bias, self.xbuf if record else None, head=head)
+    def roll(self, pol, w, bias=None, record=False, head=None, tgt=None):
+        """One rollout, banked with its extracted torsos, read at width w. Returns the head size the
+        readout claims for width w (the smallest among the torsos its decomposition holds and its own
+        end), its step degrees, its heads for all widths, the ordering, and the head of its own end at
+        width w. tgt is the target width the network is shown (default w). The two differ for a
+        specialist: on instances with large cliques the clique-quota input makes even the linear
+        network depend on the target, so a specialist is always decoded at the target of the rollout
+        that made it the specialist, whatever the width it is read at."""
+        perm, deg, bad = self.dec.decode(pol, int(w if tgt is None else tgt), bias, self.xbuf if record else None,
+                                         head=head)
         self.work += 1
         tstar = self.bank_x(perm, deg)
         sw, st = self.eng.staircase(deg)
-        tw = staircase_t_at(sw, st, w, self.n)
+        tsuf = staircase_t_at(sw, st, w, self.n)
+        tw = tsuf
         if tstar is not None and tstar[w] < tw:
             tw = int(tstar[w])
-        return tw, deg, tstar
+        return tw, deg, tstar, perm, tsuf
+
+    def verified(self, perm, deg, w, tw, tsuf):
+        """The head a rollout really reaches at width w. tw is the readout's claim, tsuf the head of
+        the rollout's own end (real whenever the rollout respects the cap). A torso found inside the
+        rollout is real once the ordering that puts it at the end has been evaluated: the proposition
+        bounds its suffix, but its head can break the cap of 500 although the rollout's did not (on the
+        large family 1 to 6 per cent of the claims that beat the end). The plasticity arm verifies the
+        reading of the specialist it works on and the rollout it keeps, and the sharing arm what it hands
+        on, so the key a round leaves behind is a head that the archive has seen. A candidate network's
+        fitness (lin) and the ranking within a round use the claims: verifying every one would cost an
+        evaluation per rollout."""
+        if tw >= tsuf:
+            return int(tw)
+        t, q = self.dec.torso_at(perm, deg, w)
+        if q is None:
+            return int(tsuf)
+        imp, d2, sw, st = self.bank(q)
+        self.work += 1
+        self.verifications += 1
+        real = min(int(staircase_t_at(sw, st, w, self.n)) if len(sw) else self.n, int(tsuf))
+        if real > tw:
+            self.phantoms += 1
+        return real
 
     # --------------------------------------------------------------- specialists
-    def note_specialist(self, pol, w, tw, deg):
-        """Remember, per target width, the network whose own rollout reached the smallest head
-        (at the endpoint: no head and the least critical mass). The plasticity arm starts there."""
+    def note_specialist(self, pol, w, tw, deg, tgt):
+        """Remember, per width, the network whose own rollout reached the smallest head (at the
+        endpoint: no head and the least critical mass), and the target that rollout was decoded at.
+        The plasticity arm starts there. The key can be a claim of the readout: the plasticity arm's first
+        round on this width verifies it (verified)."""
         if not (self.p["plastic"] or self.p["grow"]):
             return
         key = (tw, self.critical(deg, w) if tw == 0 else 0)
         cur = self.spec.get(w)
+        if cur is not None and not key < cur["key"]:
+            return
         if cur is None or key < cur["key"]:
             st = pol.state()
             c = float(np.abs(st["lw"]).max())
@@ -773,7 +822,7 @@ class GBS(Method):
                 st["lw"] = (st["lw"] / c).astype(np.float32)
                 st["leaf"] = (st["leaf"] / c).astype(np.float32)
             self.spec[w] = {"pol": st, "key": key, "bias": None, "sigma": self.p["np_sigma"],
-                            "rounds": 0, "steps": 0}
+                            "rounds": 0, "steps": 0, "tgt": int(tgt)}
 
     # ------------------------------------------------------------------- start
     def init(self):
@@ -785,6 +834,7 @@ class GBS(Method):
         self.spec = {}
         self.work = 0.0                                       # rollouts and evaluations done: the bandit's clock
         self.extractions = self.extract_gains = self.shared = 0
+        self.verifications = self.phantoms = 0
         for perm, deg in seeding.portfolio(self.eng, self.crng, self.g):
             self.bank_x(perm, deg)
         self.S = {"lin": Search(self, "lin", False)}
@@ -872,9 +922,12 @@ class GBS(Method):
                 self.bank_x(perm2, deg2)
 
     # ------------------------------------------------------ intrinsic plasticity
-    def _np_roll(self, pol, w, bias, endpoint, record=False):
-        tw, deg, _ = self.roll(pol, w, bias, record)
-        return (tw, self.critical(deg, w) if (endpoint and tw == 0) else 0)
+    def _np_roll(self, pol, w, bias, endpoint, record=False, tgt=None, verify=False):
+        """(key, evidence) of one rollout at width w; the key is the readout's claim unless verify."""
+        tw, deg, _, perm, tsuf = self.roll(pol, w, bias, record, tgt=tgt)
+        if verify:
+            tw = self.verified(perm, deg, w, tw, tsuf)
+        return (tw, self.critical(deg, w) if (endpoint and tw == 0) else 0), (perm, deg, tsuf, tw)
 
     def _plastic(self):
         """One round of node perturbation on the specialist of one target width."""
@@ -893,16 +946,26 @@ class GBS(Method):
         pol = ge.Policy.from_state(sp["pol"])
         n, B, sigma = self.n, p["np_batch"], sp["sigma"]
         bias0 = sp["bias"] if sp["bias"] is not None else np.zeros(n, dtype=np.float32)
-        ref = self._np_roll(pol, w, sp["bias"], endpoint)
-        if ref < sp["key"]:
-            sp["key"] = ref
+        tgt = sp.get("tgt", w)
+        ref, _ = self._np_roll(pol, w, sp["bias"], endpoint, tgt=tgt, verify=True)
+        if self.sees_target and tgt != w:
+            # where the network sees the target there are two readings of a specialist: decoded at the
+            # target of the rollout that made it the specialist, or at its own width. The round works
+            # on whichever is better now (its own width on a tie)
+            ref_w, _ = self._np_roll(pol, w, sp["bias"], endpoint, tgt=w, verify=True)
+            if ref_w <= ref:
+                ref, tgt = ref_w, int(w)
+                sp["tgt"] = tgt
+        sp["key"] = ref                                        # the specialist's own reading, verified
         half = self.g.normal(0.0, sigma, size=(B // 2, n)).astype(np.float32)
         xi = np.concatenate([half, -half])                       # mirrored sampling
-        keys, xs = [], []
+        keys, evs, xs = [], [], []
         use_tree = p["gbdt"] and pol.ntrees < p["np_trees"] + sp.get("base_trees", pol.ntrees)
         sp.setdefault("base_trees", pol.ntrees)
         for b in range(len(xi)):
-            keys.append(self._np_roll(pol, w, bias0 + xi[b], endpoint, record=use_tree))
+            k, ev = self._np_roll(pol, w, bias0 + xi[b], endpoint, record=use_tree, tgt=tgt)
+            keys.append(k)
+            evs.append(ev)
             if use_tree:
                 xs.append(self.xbuf.copy())
         # utilities: centred ranks of (head, critical mass), smaller is better
@@ -910,12 +973,13 @@ class GBS(Method):
         util = centred_ranks(order)
         sp["rounds"] += 1
         self.np_rounds += 1
-        best_key, best = ref, None                                # best = ("bias", array) or ("tree", policy)
+        best_key, best, best_ev = ref, None, None                 # best = ("bias", array) or ("tree", policy)
         b_star = min(range(len(keys)), key=lambda b: keys[b])
         if keys[b_star] < best_key:
-            best_key, best = keys[b_star], ("bias", (bias0 + xi[b_star]).astype(np.float32))
+            best_key, best, best_ev = keys[b_star], ("bias", (bias0 + xi[b_star]).astype(np.float32)), evs[b_star]
+        evs = None
         if not np.any(util != 0.0):
-            self._np_done(w, sp, best, best_key, ref)
+            self._np_done(w, sp, best, best_key, ref, best_ev, endpoint)
             return
         # (b) thresholds: the reward-weighted noise
         gvec = (util[:, None] * xi).sum(0) / (len(xi) * sigma)
@@ -924,9 +988,9 @@ class GBS(Method):
             gvec = gvec / m
             for eta in (0.5, 1.0, 2.0, 4.0):
                 cand_bias = (bias0 + eta * sigma * gvec).astype(np.float32)
-                k = self._np_roll(pol, w, cand_bias, endpoint)
+                k, ev = self._np_roll(pol, w, cand_bias, endpoint, tgt=tgt)
                 if k < best_key:
-                    best_key, best = k, ("bias", cand_bias)
+                    best_key, best, best_ev = k, ("bias", cand_bias), ev
         # (a) a tree fitted to reward x noise over the firing states: a functional gradient
         if use_tree:
             rows_X = [xs[b] for b in range(len(xi)) if util[b] != 0.0]
@@ -941,12 +1005,19 @@ class GBS(Method):
                 for eta in (0.25, 0.5, 1.0, 2.0, 4.0):
                     cand_pol = pol.copy()
                     cand_pol.add_tree(feat, thr, leaf * (eta * sigma))
-                    k = self._np_roll(cand_pol, w, sp["bias"], endpoint)
+                    k, ev = self._np_roll(cand_pol, w, sp["bias"], endpoint, tgt=tgt)
                     if k < best_key:
-                        best_key, best = k, ("tree", cand_pol)
-        self._np_done(w, sp, best, best_key, ref)
+                        best_key, best, best_ev = k, ("tree", cand_pol), ev
+        self._np_done(w, sp, best, best_key, ref, best_ev, endpoint)
 
-    def _np_done(self, w, sp, best, best_key, ref):
+    def _np_done(self, w, sp, best, best_key, ref, best_ev=None, endpoint=False):
+        if best is not None and best_ev is not None:            # the winner's claim is verified before it is kept
+            perm_b, deg_b, tsuf_b, tw_b = best_ev
+            real = self.verified(perm_b, deg_b, w, tw_b, tsuf_b)
+            if real != tw_b:
+                best_key = (real, self.critical(deg_b, w) if (endpoint and real == 0) else 0)
+                if not best_key < ref:
+                    best = None
         if best is None:
             sp["sigma"] = max(0.02, sp["sigma"] * 0.95)
             return
@@ -968,25 +1039,32 @@ class GBS(Method):
         width's specialist too (heads of neighbouring widths are nearly nested, so what was learned
         for one width is a start for the next)."""
         ws, _ = self.strips()
-        perm, deg, bad = self.dec.decode(ge.Policy.from_state(sp["pol"]), int(w), sp["bias"])
+        tgt = int(sp.get("tgt", w))
+        perm, deg, bad = self.dec.decode(ge.Policy.from_state(sp["pol"]), tgt, sp["bias"])
         self.work += 1
         tstar = self.bank_x(perm, deg)
         if bad >= 0 or tstar is None:
             return
+        sw, st = self.eng.staircase(deg)
         for x in ws[:-1]:
             if x == w:
                 continue
-            key = (int(tstar[x]), 0)
+            tsuf = staircase_t_at(sw, st, x, self.n)
+            key = (min(int(tstar[x]), tsuf), 0)
             cur = self.spec.get(x)
+            if cur is not None and not key < cur["key"]:
+                continue
+            key = (self.verified(perm, deg, x, key[0], tsuf), 0)
             if cur is None or key < cur["key"]:
                 self.spec[x] = {"pol": sp["pol"], "key": key, "bias": None if sp["bias"] is None else sp["bias"].copy(),
-                                "sigma": sp["sigma"], "rounds": 0, "steps": 0}
+                                "sigma": sp["sigma"], "rounds": 0, "steps": 0, "tgt": tgt}
                 self.shared += 1
 
     # ------------------------------------------------------- set-space growth
-    def _t_of(self, pol, w, bias=None, head=None):
-        """Head size at width w of one rollout (n if it breaks the cap); the rollout is banked."""
-        perm, deg, bad = self.dec.decode(pol, w, bias, head=head)
+    def _t_of(self, pol, w, bias=None, head=None, tgt=None):
+        """Head size at width w of one rollout (n if it breaks the cap); the rollout is banked. tgt:
+        the target the network is shown (default w; a specialist keeps its own, see roll)."""
+        perm, deg, bad = self.dec.decode(pol, int(w if tgt is None else tgt), bias, head=head)
         self.work += 1
         if bad >= 0:
             return self.n, perm
@@ -1001,25 +1079,26 @@ class GBS(Method):
         the one that orders the rest during growth."""
         options = []
         sp = self.spec.get(w)
+        stgt = int(sp.get("tgt", w)) if sp is not None else int(w)
         if sp is not None:
-            options.append((ge.Policy.from_state(sp["pol"]), sp["bias"], None))
-        options.append((self.pol_minfill, None, None))
+            options.append((ge.Policy.from_state(sp["pol"]), sp["bias"], None, stgt))
+        options.append((self.pol_minfill, None, None, int(w)))
         elite = self.ctx.arch.get_perm(w)
         if elite is not None:
             ehead = np.asarray(elite[: int(self.ctx.arch.best_t(w))], dtype=np.int32)
             if sp is not None:
-                options.append((ge.Policy.from_state(sp["pol"]), sp["bias"], ehead))
-            options.append((self.pol_minfill, None, ehead))
+                options.append((ge.Policy.from_state(sp["pol"]), sp["bias"], ehead, stgt))
+            options.append((self.pol_minfill, None, ehead, int(w)))
         best = None
-        for pol, bias, head in options:
-            t, perm = self._t_of(pol, w, bias, head)
+        for pol, bias, head, tgt in options:
+            t, perm = self._t_of(pol, w, bias, head, tgt)
             if t < self.n and (best is None or t < best[0]):
-                best = (t, pol, bias, perm)
+                best = (t, pol, bias, perm, tgt)
         if best is None:
             return None
-        t, pol, bias, perm = best
+        t, pol, bias, perm, tgt = best
         return {"pol": pol.state(), "bias": bias, "head": np.asarray(perm[:t], dtype=np.int32), "queue": None,
-                "done_t": None}
+                "done_t": None, "tgt": tgt}
 
     def _grow(self):
         """Grow the torso of one target width in set space. The head of a rollout (its first t
@@ -1066,7 +1145,7 @@ class GBS(Method):
         while gr["queue"] and tries < p["grow_tries"]:
             v = gr["queue"].pop(0)
             tries += 1
-            t2, perm = self._t_of(pol, w, gr["bias"], head[head != v])
+            t2, perm = self._t_of(pol, w, gr["bias"], head[head != v], gr.get("tgt", w))
             if t2 < t:
                 gr["head"] = np.asarray(perm[:t2], dtype=np.int32)
                 gr["queue"] = None
@@ -1083,7 +1162,8 @@ class GBS(Method):
                 "pulls": dict(self.pulls), "gains": dict(self.gains), "polishes": self.polishes,
                 "polish_gains": self.polish_gains, "np_rounds": self.np_rounds, "np_steps": self.np_steps,
                 "np_tree_steps": self.np_tree_steps, "grow_moves": self.grow_moves, "growth": self.growth,
-                "extractions": self.extractions, "extract_gains": self.extract_gains, "shared": self.shared}
+                "extractions": self.extractions, "extract_gains": self.extract_gains, "shared": self.shared,
+                "verifications": self.verifications, "phantoms": self.phantoms}
 
     def set_state(self, d):
         self.g = np_rng_from_state(d["g"])
@@ -1108,6 +1188,8 @@ class GBS(Method):
         self.extractions = d.get("extractions", 0)
         self.extract_gains = d.get("extract_gains", 0)
         self.shared = d.get("shared", 0)
+        self.verifications = d.get("verifications", 0)
+        self.phantoms = d.get("phantoms", 0)
 
     def extra_status(self):
         tot = max(1e-9, sum(self.cpu.values()))
@@ -1115,7 +1197,8 @@ class GBS(Method):
                "gain": dict(self.gains), "pulls": dict(self.pulls),
                "polish_gains": self.polish_gains, "np_rounds": self.np_rounds, "np_steps": self.np_steps,
                "np_tree_steps": self.np_tree_steps, "grow_moves": self.grow_moves, "specialists": len(self.spec),
-               "extractions": self.extractions, "extract_gains": self.extract_gains, "shared": self.shared}
+               "extractions": self.extractions, "extract_gains": self.extract_gains, "shared": self.shared,
+               "verifications": self.verifications, "phantoms": self.phantoms}
         for k, s in self.S.items():
             out[k] = {"generations": s.gen, "restarts": s.restarts, "sigma": s.es.sigma, "trees": s.struct.ntrees,
                       "trees_added": s.trees_added, "trees_stepped": s.trees_stepped}

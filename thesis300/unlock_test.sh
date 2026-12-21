@@ -19,6 +19,7 @@ if [ -f "$DIR/state/TEST_UNLOCKED" ]; then
   echo "the test set is already unlocked:"; cat "$DIR/state/TEST_UNLOCKED"; echo; exit 0
 fi
 "$PY" "$DIR/generate300.py" --check || { echo "the test instances do not match the manifest: not unlocking"; exit 1; }
+"$PY" "$DIR/pace300.py" || { echo "the PACE instances do not match their manifest: not unlocking"; exit 1; }
 if ! git rev-parse HEAD >/dev/null 2>&1; then
   echo "this is not a git clone: the frozen commit cannot be recorded. Not unlocking."; exit 1
 fi
@@ -40,6 +41,7 @@ def ver(m):
 doc = {"when": time.strftime("%Y-%m-%d %H:%M:%S"), "commit": git("rev-parse", "HEAD"),
        "branch": git("rev-parse", "--abbrev-ref", "HEAD"), "dirty": dirty,
        "manifest_sha256": hashlib.sha256(open(os.path.join(d, "instances300.json"), "rb").read()).hexdigest(),
+       "pace_manifest_sha256": hashlib.sha256(open(os.path.join(d, "instances_pace.json"), "rb").read()).hexdigest(),
        "python": sys.version.split()[0], "numpy": ver("numpy"), "scipy": ver("scipy"),
        "lightgbm": ver("lightgbm"), "xgboost": ver("xgboost")}
 tmp = os.path.join(d, "state", "TEST_UNLOCKED.tmp")

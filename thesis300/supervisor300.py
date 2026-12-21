@@ -12,7 +12,7 @@ campaign's, unchanged.
 Layout (one run per physical core, the hyper-thread sibling left idle):
     core 0          the supervisor, the aggregator; cuda-torso's host process
                     on the core's second thread
-    3 cores         the long runs of GBS on the ESA instances, from the end of
+    3 cores         the long runs of the thesis method on the ESA instances, from the end of
                     phase A to the end of the campaign
     the rest        the phases of config300.PHASES, in rounds: a run is started
                     with --until-budget = the current level and nobody gets
@@ -408,7 +408,15 @@ class Supervisor:
             return None, None
         levels = [h * 3600 for h in C.GPU_LEVELS_H]
         info = []
+        skip = set()
+        try:                                # state/gpu_skip: instances the GPU run is to leave out
+            with open(os.path.join(C.STATE, "gpu_skip")) as f:
+                skip = {x.strip() for x in f if x.strip()}
+        except OSError:
+            pass
         for k in C.GPU_KEYS:
+            if k[0] in skip:
+                continue
             b = self.budget(k)
             i, L = next_level(b, levels)
             info.append((k, b, i, L))

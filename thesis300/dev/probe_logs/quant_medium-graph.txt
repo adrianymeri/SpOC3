@@ -1,0 +1,10 @@
+medium-graph: n=1399; one rollout of the learned linear network: front HV 1,728,831 (88.3318% of the box), width 229
+   events per rollout: 175,693 neuron updates, 174,294 spikes delivered (125 per neuron)
+   16-bit weights: front HV 1,728,831 (+0.0000%), width 229, identical firing order for the first 1279 of 1399 spikes
+   12-bit weights: front HV 1,728,831 (+0.0000%), width 229, identical firing order for the first 46 of 1399 spikes
+   10-bit weights: front HV 1,728,809 (-0.0013%), width 229, identical firing order for the first 21 of 1399 spikes
+    8-bit weights: front HV 1,218,910 (-29.4951%), width 237, identical firing order for the first 7 of 1399 spikes
+    6-bit weights: front HV 1,336,035 (-22.7203%), width 231, identical firing order for the first 7 of 1399 spikes
+    5-bit weights: front HV 1,190,191 (-31.1563%), width 237, identical firing order for the first 7 of 1399 spikes
+    4-bit weights: front HV 1,121,270 (-35.1429%), width 237, identical firing order for the first 7 of 1399 spikes
+    3-bit weights: front HV 1,021,057 (-40.9395%), width 266, identical firing order for the first 0 of 1399 spikes
