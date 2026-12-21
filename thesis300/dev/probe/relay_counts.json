@@ -1,0 +1,272 @@
+[
+ {
+  "instance": "small-graph",
+  "width": 0,
+  "target": 21,
+  "n": 1357,
+  "m": 2280,
+  "same_ordering": true,
+  "fill_decoder": {
+   "synaptic_events": 7403,
+   "synapses_end": 14806,
+   "synapses_created": 10246
+  },
+  "relay_decoder": {
+   "synaptic_events": 2995727,
+   "received": 52769,
+   "relay_activations": 887817,
+   "waves": 8760,
+   "slots": 8760,
+   "largest_component": 1357,
+   "marker_events": 2771848,
+   "element_events": 167584,
+   "element_writes": 73050,
+   "element_memory_max": 1492,
+   "synapses": 4560
+  },
+  "seconds": {
+   "c_decoder": 0.001,
+   "relay_emulator": 0.4
+  }
+ },
+ {
+  "instance": "small-graph",
+  "width": 11,
+  "target": 15,
+  "n": 1357,
+  "m": 2280,
+  "same_ordering": true,
+  "fill_decoder": {
+   "synaptic_events": 34553,
+   "synapses_end": 69106,
+   "synapses_created": 64546
+  },
+  "relay_decoder": {
+   "synaptic_events": 18812084,
+   "received": 2422153,
+   "relay_activations": 5676721,
+   "waves": 35910,
+   "slots": 35910,
+   "largest_component": 1357,
+   "marker_events": 17778436,
+   "element_events": 2602465,
+   "element_writes": 337913,
+   "element_memory_max": 178,
+   "synapses": 4560
+  },
+  "seconds": {
+   "c_decoder": 0.002,
+   "relay_emulator": 0.9
+  }
+ },
+ {
+  "instance": "small-graph",
+  "width": 21,
+  "target": 21,
+  "n": 1357,
+  "m": 2280,
+  "same_ordering": true,
+  "fill_decoder": {
+   "synaptic_events": 7403,
+   "synapses_end": 14806,
+   "synapses_created": 10246
+  },
+  "relay_decoder": {
+   "synaptic_events": 2995727,
+   "received": 52769,
+   "relay_activations": 887817,
+   "waves": 8760,
+   "slots": 8760,
+   "largest_component": 1357,
+   "marker_events": 2771848,
+   "element_events": 167584,
+   "element_writes": 73050,
+   "element_memory_max": 1492,
+   "synapses": 4560
+  },
+  "seconds": {
+   "c_decoder": 0.001,
+   "relay_emulator": 0.4
+  }
+ },
+ {
+  "instance": "medium-graph",
+  "width": 8,
+  "target": 280,
+  "n": 1399,
+  "m": 13799,
+  "same_ordering": true,
+  "fill_decoder": {
+   "synaptic_events": 79773,
+   "synapses_end": 159546,
+   "synapses_created": 131948
+  },
+  "relay_decoder": {
+   "synaptic_events": 1192270549,
+   "received": 11256829,
+   "relay_activations": 58572288,
+   "waves": 81172,
+   "slots": 81172,
+   "largest_component": 1399,
+   "marker_events": 1183632537,
+   "element_events": 18901518,
+   "element_writes": 491878,
+   "element_memory_max": 1973,
+   "synapses": 27598
+  },
+  "seconds": {
+   "c_decoder": 0.011,
+   "relay_emulator": 3.5
+  }
+ },
+ {
+  "instance": "medium-graph",
+  "width": 160,
+  "target": 230,
+  "n": 1399,
+  "m": 13799,
+  "same_ordering": true,
+  "fill_decoder": {
+   "synaptic_events": 172175,
+   "synapses_end": 344350,
+   "synapses_created": 316752
+  },
+  "relay_decoder": {
+   "synaptic_events": 1289461065,
+   "received": 30997127,
+   "relay_activations": 93606844,
+   "waves": 173574,
+   "slots": 173574,
+   "largest_component": 1399,
+   "marker_events": 1278187361,
+   "element_events": 35783092,
+   "element_writes": 939024,
+   "element_memory_max": 421,
+   "synapses": 27598
+  },
+  "seconds": {
+   "c_decoder": 0.014,
+   "relay_emulator": 8.2
+  }
+ },
+ {
+  "instance": "medium-graph",
+  "width": 280,
+  "target": 280,
+  "n": 1399,
+  "m": 13799,
+  "same_ordering": true,
+  "fill_decoder": {
+   "synaptic_events": 77916,
+   "synapses_end": 155832,
+   "synapses_created": 128234
+  },
+  "relay_decoder": {
+   "synaptic_events": 1080546876,
+   "received": 10941390,
+   "relay_activations": 54156163,
+   "waves": 79315,
+   "slots": 79315,
+   "largest_component": 1399,
+   "marker_events": 1072788613,
+   "element_events": 19824898,
+   "element_writes": 457640,
+   "element_memory_max": 1926,
+   "synapses": 27598
+  },
+  "seconds": {
+   "c_decoder": 0.005,
+   "relay_emulator": 3.5
+  }
+ },
+ {
+  "instance": "large-graph",
+  "width": 13,
+  "target": 13,
+  "n": 2426,
+  "m": 253895,
+  "same_ordering": true,
+  "fill_decoder": {
+   "synaptic_events": 285733,
+   "synapses_end": 571466,
+   "synapses_created": 63676
+  },
+  "relay_decoder": {
+   "synaptic_events": 29094872070,
+   "received": 78777933,
+   "relay_activations": 101977519,
+   "waves": 288159,
+   "slots": 288159,
+   "largest_component": 2426,
+   "marker_events": 28946194217,
+   "element_events": 220505574,
+   "element_writes": 807327,
+   "element_memory_max": 2070,
+   "synapses": 507790
+  },
+  "seconds": {
+   "c_decoder": 0.026,
+   "relay_emulator": 31.2
+  }
+ },
+ {
+  "instance": "large-graph",
+  "width": 199,
+  "target": 499,
+  "n": 2426,
+  "m": 253895,
+  "same_ordering": true,
+  "fill_decoder": {
+   "synaptic_events": 290984,
+   "synapses_end": 581968,
+   "synapses_created": 74178
+  },
+  "relay_decoder": {
+   "synaptic_events": 31885267146,
+   "received": 79072178,
+   "relay_activations": 133864239,
+   "waves": 293410,
+   "slots": 293410,
+   "largest_component": 2426,
+   "marker_events": 31726252329,
+   "element_events": 238909560,
+   "element_writes": 891078,
+   "element_memory_max": 1975,
+   "synapses": 507790
+  },
+  "seconds": {
+   "c_decoder": 0.04,
+   "relay_emulator": 29.5
+  }
+ },
+ {
+  "instance": "large-graph",
+  "width": 499,
+  "target": 499,
+  "n": 2426,
+  "m": 253895,
+  "same_ordering": true,
+  "fill_decoder": {
+   "synaptic_events": 285590,
+   "synapses_end": 571180,
+   "synapses_created": 63390
+  },
+  "relay_decoder": {
+   "synaptic_events": 53162076763,
+   "received": 78741038,
+   "relay_activations": 313245251,
+   "waves": 288016,
+   "slots": 288016,
+   "largest_component": 2426,
+   "marker_events": 52919715292,
+   "element_events": 216036748,
+   "element_writes": 1570885,
+   "element_memory_max": 2018,
+   "synapses": 507790
+  },
+  "seconds": {
+   "c_decoder": 0.025,
+   "relay_emulator": 29.6
+  }
+ }
+]

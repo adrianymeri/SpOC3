@@ -105,6 +105,20 @@ pull, edit or check out anything in this clone**: the supervisor compares the wo
 every five minutes and stops starting test-set runs if they differ (STATUS.txt then says "TEST SET PAUSED" and why;
 restoring the commit resumes them).
 
+## Right after the unlock: phase Z and the ceilings
+
+Two short jobs read the test set once, on a core of their own (PROTOCOL.md, sections 5 and 6):
+
+```bash
+nohup python3 thesis300/zeroshot300.py --all > thesis300/results/zeroshot.log 2>&1 &    # about 3 CPU-hours
+nohup python3 thesis300/ceilings300.py --all > thesis300/results/ceilings.log 2>&1 &    # about 2 CPU-hours
+```
+
+`zeroshot300.py` decodes the frozen networks of `frozen/` (it checks their SHA-256 against `frozen/SHA256SUMS`
+first) with no learning and stores one submission per instance in `results/zeroshot/`; `ceilings300.py` writes
+`results/ceilings.json` and the certificates. Both resume where they stopped, and both refuse test instances before
+the unlock. Their outputs are in `results/`, which git ignores, so the frozen working tree stays clean.
+
 ## Stopping, resuming, a power cut
 
 `thesis300/stop300.sh` stops everything cleanly (every run writes a checkpoint first);
@@ -137,4 +151,6 @@ then `thesis300/snapshot300.sh`); `generate300.py`, `instances300.json` the 300 
 `instances_pace.json`, `pace/` the PACE 2017 family; `install300.sh`, `start300.sh`, `stop300.sh`, `status300.sh`,
 `restart300.sh`, `snapshot300.sh`, `unlock_test.sh`; `tests/smoke300.sh` every variant for seconds;
 `tests/test_campaign300.sh` a miniature campaign end to end (levels of seconds, development instances in the role of
-the test set and of the PACE family).
+the test set and of the PACE family). `zeroshot300.py` and `frozen/` phase Z (frozen networks, no learning);
+`ceilings300.py` the certified ceilings (with `bound_width.py` at the top of the repository); `tests/test_bound_width.py`
+the bounds against exhaustive search; `REVIEW.md` the review of the method by five specialists and the run plan.

@@ -128,9 +128,11 @@ any complete level without losing the comparison at the levels below it.
 | G | seeds 2 to 5 of SpikeTorso | test set (300) | 1, 2 h | does every seed win, on every instance |
 | E | SpikeTorso | synth-1 to synth-30 | 4, 8, 12, 16, 20 h | comparison with the OLA 2027 levels |
 | F | seed 3 of SpikeTorso, NE-1 and NE-2 | the same 90 | 1, 2, 4, 8 h | a third seed, if time remains |
+| Z | the frozen SpikeTorso networks of `thesis300/frozen/`, no learning (`zeroshot300.py`) | test set (300) and PACE family (33) | one decode per instance (seconds; about 3 CPU-hours in all) | does what the networks learned on the ESA instances carry to new graphs |
 
 SpikeTorso also runs on each of the three ESA instances on a core of its own from the end of phase A to the end of
-the campaign. Phases B, P, C, R, D, G and F are locked until the unlock; E runs while they wait. If the campaign ends
+the campaign. Phases B, P, C, R, D, G, F and Z are locked until the unlock; E runs while they wait. Phase Z runs once, right after
+the unlock, on a core of its own. If the campaign ends
 before a phase is complete, the phase is reported as incomplete with the levels it has. Without F the phases need
 about 32,500 CPU-hours, 48 days on 28 cores. The GPU needs 1,332 GPU-hours (333 instances, 4 hours each); because
 every GPU round visits the 300 before the PACE family, the main table's GPU column is complete after 1,266 of them
@@ -200,9 +202,32 @@ of NE-1 and of NE-2. For SpikeTorso on all 300 instances at 1 and 2 hours (five 
 seed of SpikeTorso is better than the best of the other nine methods at the same level, and at their 8-hour level.
 This says how much of the main table's differences a different seed could change.
 
-**ESA instances.** SpikeTorso's score on each of the three, at 621.5 CPU-hours (the budget of the OLA 2027 runs) and
-at the end, against the ESA leaderboard's top entry as recorded in `leaderboard-references/esa_leaderboard.csv` and
-against the nine methods' OLA 2027 results. These are three single runs and are reported as such.
+**ESA instances.** SpikeTorso's score on each of the three, at 718.5 CPU-hours (the final budget of the OLA 2027
+official runs, which ended on 15 November 2026) and at the end, against the ESA leaderboard's top entry as recorded
+in `leaderboard-references/esa_leaderboard.csv` and against the nine methods' final OLA 2027 results. These are three
+single runs and are reported as such.
+
+**Frozen networks (phase Z).** The networks in `thesis300/frozen/` were exported on 20 December 2026 from three-minute
+SpikeTorso runs (seed 1) on the three ESA instances; their SHA-256 are in `thesis300/frozen/SHA256SUMS`, and
+`zeroshot300.py` refuses a file whose hash differs. Each test instance is decoded with the set of its family and each
+PACE instance with all three sets, with no learning; every network runs at the family's target widths, each rollout
+is read by torso extraction, and the submission is re-scored by the engine. Reported per family: the CPU time; on how
+many instances the frozen networks are ahead of SpikeTorso's start anchor, of the best of the nine other methods at
+each level (1, 2, 4 and 8 hours) and of SpikeTorso at 1 hour, each with the exact one-sided sign test; and the median
+lead over the best of the nine at 1 and 8 hours. The development result (METHOD.md, section 6.8: ahead of the
+16-hour best on 10 of 10 large instances, of the 1-hour best on 9 of 10 medium ones, of nothing on the small ones) is
+the expectation; the thesis reports the test result whatever it is.
+
+**Certified ceilings.** `bound_width.py` at the commit of the freeze computes a ceiling for every test and PACE
+instance once, after the unlock and before the first fill of the tables; it reads only the graph. Reported per family
+and level: the median and the largest gap (score - ceiling) / |ceiling| of SpikeTorso and of the best of the nine
+other methods, and on how many instances some point of a front meets its per-width bound. The ceilings and their
+certificates are stored with the results. They describe how much of each score is proved; they are not a test.
+
+**Neuromorphic audit.** On the first ten test instances of each family, three networks of SpikeTorso's final
+checkpoint (the specialists of the smallest, a middle and the largest width) are decoded by the relay decoder
+(`campaign/relay_snn.py`) next to the engine's decoder. The orderings must be identical (a difference is an alert,
+as in section 7), and the event counts of the three protocols of METHOD.md section 4.1 are reported per family.
 
 "Win on every instance" is the aim the tables are read against. The protocol does not assume it: all rows are
 reported at every complete level, including every instance on which SpikeTorso does not win.
@@ -235,3 +260,21 @@ The choice and the phase-A numbers behind it are recorded in `DEVIATIONS.md`, an
 is the one called SpikeTorso in every test-set table. After the unlock: no change to the code or to `config300.py`
 in the campaign's clone. A crash that needs a code change is handled by stopping the campaign, recording the change
 in `DEVIATIONS.md`, and re-running from the start every run the change can affect.
+
+## 9. Amendments before the unlock
+
+21 December 2026. No method has run on a test instance, and `state/TEST_UNLOCKED` does not exist.
+
+1. Phase Z and its outcome are added. On the development set, networks frozen on an ESA instance were decoded on the
+   family's other instances (METHOD.md, section 6.8) and carried over on two of the three families; the test set
+   says whether that holds on new graphs. The frozen files come from development runs only, and their hashes are
+   recorded above.
+2. The certified ceilings are added as a reported outcome, without a test. `bound_width.py` was written and checked
+   against exhaustive search on 20 December 2026 (METHOD.md, section 6.9).
+3. The neuromorphic audit is added: identical orderings from the engine's decoder and the relay decoder, and the
+   event counts of METHOD.md section 4.1.
+4. The ESA-instance comparison moves from 621.5 CPU-hours (the OLA 2027 snapshot of 11 November) to 718.5 CPU-hours,
+   the final budget of those runs, and compares with their final results.
+
+None of these changes the main table, the primary outcome, the phase-A rule, the methods or the budgets of phases A
+to G.
