@@ -25,7 +25,7 @@ the one at the ordering's end. Every ordering any arm evaluates is read for
 all widths at once, and each torso that beats the archive is written out as
 an ordering, evaluated exactly and banked. A claim that is not written out can
 belong to an ordering whose head breaks the cap of 500 (on the large family 1
-to 6 per cent of the claims); the keys the plasticity arm keeps are verified
+to 8 per cent of the claims); the keys the plasticity arm keeps are verified
 (verified, te_gbs_torso_at), the fitness of a candidate uses the claims.
 
 Learning. The arms work on the same archive, and a bandit gives each a share
@@ -79,7 +79,9 @@ Ablations (params): extract=False reads orderings at their end only;
 plastic=False removes the plasticity arm; grow=False the growth arm;
 polish=False the local searches; share=False the sharing of specialists;
 gbdt=True adds the trees; mask=[...] hides dendritic inputs;
-learner="xgboost" or "random" changes the tree learner.
+learner="xgboost" or "random" changes the tree learner. Hardware precision:
+quant_bits=b runs every rollout with the shared synaptic weights rounded to b
+bits and the thresholds to 16 bits (quantised; variant gbs-w8).
 """
 
 from __future__ import annotations
@@ -332,6 +334,28 @@ def min_fill_policy(ns, depth=3):
     p.lw[ns + ge.LIVE_NAMES.index("fill bound")] = -1.0
     p.lw[ns + ge.LIVE_NAMES.index("degree")] = -0.05
     return p
+
+
+def quantised(decode, bits, nl):
+    """Hardware precision (variant `gbs-w8`): every rollout runs the network as a digital chip with b-bit synapses
+    would. The shared synaptic weights are rounded to b bits (one scale per network: its largest weight) and the
+    neurons' thresholds to 16 bits on the same scale; inputs and potentials stay exact. The search keeps working on
+    full-precision parameters, but every candidate is judged as the chip would run it (quantisation-aware)."""
+    qmax = (1 << (int(bits) - 1)) - 1
+
+    def run(pol, target, bias=None, xfire=None, forced=None, head=None):
+        q = pol.copy()
+        w = q.lw[:nl].astype(np.float64)
+        m = float(np.abs(w).max())
+        if m > 0:
+            step = m / qmax
+            q.lw[:nl] = (np.rint(w / step) * step).astype(np.float32)
+            if bias is not None:
+                step16 = m / 32767.0
+                bias = (np.rint(np.asarray(bias, dtype=np.float64) / step16) * step16).astype(np.float32)
+        return decode(q, target, bias, xfire, forced, head)
+
+    return run
 
 
 def unit_scale(vec, nl):
@@ -629,7 +653,8 @@ class GBS(Method):
                 "plastic": True, "np_batch": 24, "np_sigma": 0.1, "np_trees": 6, "np_p_endpoint": 0.2,
                 "grow": True, "grow_tries": 48,
                 "extract": True, "extract_max": 4, "share": True, "lin_aware": False,
-                "endpoint_shaping": True, "min_share": 0.05, "lin_share": 0.3, "credit_window": 4000.0, "mask": []}
+                "endpoint_shaping": True, "min_share": 0.05, "lin_share": 0.3, "credit_window": 4000.0, "mask": [],
+                "quant_bits": 0}
 
     # ------------------------------------------------------------------ setup
     def _setup(self):
@@ -643,6 +668,8 @@ class GBS(Method):
         self.stat = np.ascontiguousarray(np.hstack([S["stat"][:, :4], rw]).astype(np.float32))
         self.ns = self.stat.shape[1]
         self.dec = ge.Decoder(self.eng, self.stat, S["twin"], S["clique"])
+        if self.p["quant_bits"]:
+            self.dec.decode = quantised(self.dec.decode, int(self.p["quant_bits"]), self.ns + ge.NLIVE)
         # the linear network sees the target width only through the clique-quota input, which is zero
         # for every neuron unless the instance has large cliques
         self.sees_target = bool(np.any(np.asarray(S["clique"]) >= 0))

@@ -107,7 +107,7 @@ writing it out (the fitness of a candidate network, the ranking of the rollouts 
 head whose ordering breaks the cap. Measured on the orderings of finished runs (`thesis300/dev/probe/cap_claims.py`): of the
 claims that beat the ordering's own end, none on medium-graph and synth-4, 1.2 per cent on large-graph and 7.6 per
 cent on synth-6, overstating those orderings' fronts by 0.015 and 0.17 per cent (the 33 orderings of each final run
-of section 6: the incumbent, the specialists, the archive's elites). The method therefore acts only on verified keys. Whenever a claim that beats its ordering's own end would become a key -- the reading a plasticity round starts from, the rollout a round keeps, a head the sharing step hands to another width -- the extracted ordering is written out and evaluated first (`te_gbs_torso_at`; one unit of work), and the key is what that evaluation gives. Only the fitness of a candidate network and the ranking of the rollouts inside a round still use claims: verifying those too was worse on five of six development runs, and a phantom there can mislead a ranking but never a key or the archive. In the 44 final development runs of section 6 with the readout and plasticity on, this took 9 to 1,713 verifications per run (median 214; at most 2.1 per cent of the run's work), and 25 of the 18,993 verified claims were phantoms, all on instances of the large synthetic family (synth-6, synth-7, synth-24, synth-25, synth-26, synth-27, synth-28, synth-30).
+of section 6: the incumbent, the specialists, the archive's elites). The method therefore acts only on verified keys. Whenever a claim that beats its ordering's own end would become a key -- the reading a plasticity round starts from, the rollout a round keeps, a head the sharing step hands to another width -- the extracted ordering is written out and evaluated first (`te_gbs_torso_at`; one unit of work), and the key is what that evaluation gives. Only the fitness of a candidate network and the ranking of the rollouts inside a round still use claims: verifying those too was worse on five of six development runs, and a phantom there can mislead a ranking but never a key or the archive. In the 59 final development runs of section 6 with the readout and plasticity on, this took 0 to 1,713 verifications per run (median 213; at most 2.1 per cent of the run's work), and 32 of the 24,149 verified claims were phantoms, all on instances of the large synthetic family (synth-6, synth-7, synth-24, synth-25, synth-26, synth-27, synth-28, synth-30).
 
 ## 4. The network
 
@@ -172,9 +172,11 @@ network of an earlier development run lost only 0.08 per cent at 8 bits, so the 
 depends on the run). Threshold noise is harder still: medium-graph loses 12 per cent at noise of 0.001 of the weight
 scale and 29 per cent at 0.003; small-graph loses nothing at 0.003 and 2.4 per cent at 0.01; large-graph 0.5 per cent
 at 0.1 (`dev/probe/quant_probe.py`, `noise_probe.py`; one rollout of each final development run's network, ten noisy
-ones per level). The method therefore needs deterministic digital arithmetic with potentials of at least 12 bits,
-as on Loihi 2 or SpiNNaker 2, not analog neurons; learning under the chip's own precision would be the step before a
-mapping.
+ones per level). The method therefore needs deterministic digital arithmetic, as on Loihi 2 or SpiNNaker 2, not
+analog neurons, and either potentials of at least 12 bits or learning under the chip's own precision. The variant
+`gbs-w8` does the latter: every rollout runs with the weights rounded to 8 bits (one scale per network) and the thresholds to
+16 bits, and the search judges every candidate that way. Section 6.3 gives its development numbers; the campaign
+measures it on 90 test instances (phase C).
 
 ## 5. Learning
 
@@ -224,10 +226,11 @@ All runs: one core of a two-core cloud sandbox (per core about 1.3 to 2.5 times 
 seed 1 unless stated, the final code. The comparison columns are the campaign server's OLA 2027 results for the nine
 earlier methods (snapshot of 11 November; at 16 hours the eight CPU methods' scores are that campaign's own level
 scores, results/fair_synthetic.csv). Every score is the score of a stored submission; each was re-scored twice more after the runs. `validate.py` (the esa_eval port, together with an independent
-set-based walk that shares no code with it) agrees with all 50 submissions of the final runs and finds every vector
-legal; ESA's own published evaluation code (`graph_torso_udp` of `py_small.py`, `py_medium.py` and `py_large.py`,
-unmodified, their SHA-256 checked) gives the same score to the unit for all 50 and for the 9 submissions of the
-readout controls, and none of the 59 has a vector over the cap (`dev/validate_final.log`, `dev/esa_official_final.log`).
+set-based walk that shares no code with it) agrees with all 65 submissions of the final runs and the 3 short runs of
+section 6.7, and finds every vector legal; ESA's own published evaluation code (`graph_torso_udp` of `py_small.py`,
+`py_medium.py` and `py_large.py`, unmodified, their SHA-256 checked) gives the same score to the unit for these 68
+and for the 9 submissions of the readout controls, and none of the 77 has a vector over the cap
+(`dev/validate_final.log`, `dev/esa_official_final.log`).
 
 ### 6.1 The ESA instances
 
@@ -290,8 +293,13 @@ In all: 33 instances, better than the 16-hour best of nine on 33.
 | no torso extraction | -1,828,584 | -1,670,549 | -5,424,001 | 10 / 291 / 499 |
 | no plasticity | -1,828,649 | -1,676,569 | -5,448,909 | 10 / 291 / 499 |
 | no growth | -1,828,621 | -1,677,399 | -5,445,808 | 10 / 288 / 499 |
+| no polishing | -1,828,687 | -1,677,371 | -5,449,611 | 10 / 287 / 499 |
+| weight perturbation only | -1,828,683 | -1,681,755 | -5,446,091 | 10 / 285 / 499 |
+| no spike timing | -1,828,655 | -1,677,970 | -5,448,936 | 10 / 288 / 499 |
+| no fill inputs | -1,828,403 | -1,663,482 | -5,443,259 | 10 / 310 / 499 |
+| 8-bit weights | -1,828,693 | -1,675,384 | -5,448,794 | 10 / 293 / 499 |
 
-At three minutes and one seed, the full method's differences to its ablations (positive: the ablation is better) are: with boosted trees +2 / +469 / +1,141; no torso extraction -105 / -7,104 / -21,505; no plasticity -40 / -1,084 / +3,403; no growth -68 / -254 / +302. Only the readout's contribution is larger than the spread between two seeds (12 / 828 / 3,234, section 6.5); the others lie within it, and boosted trees were ahead on all three instances by less than that spread. Phase A (33 development instances at 1 and 2 hours, on the campaign's machine) and phase C (90 test instances at 1, 2 and 4 hours) measure every part; the rule of `PROTOCOL.md` section 8 decides at phase A whether trees join the default.
+At three minutes and one seed the differences to the full method (positive: the variant is better) are: with boosted trees +2 / +469 / +1,141; no torso extraction -105 / -7,104 / -21,505; no fill inputs -286 / -14,171 / -2,247; no plasticity -40 / -1,084 / +3,403; no growth -68 / -254 / +302; no polishing -2 / -282 / +4,105; weight perturbation only -6 / +4,102 / +585; no spike timing -34 / +317 / +3,430; 8-bit weights +4 / -2,269 / +3,288. Against the spread between two seeds (12 / 828 / 3,234, section 6.5) two parts clearly matter: the readout, and the fill inputs, the two inputs that come from the structural plasticity (a neuron's bound on its own fill and the outside share; without them synth-4 loses 14,171). Spike timing, plasticity, growth, polishing and boosted trees lie within the spread, and on synth-4 weight perturbation alone is ahead by 4,102: at three minutes the other arms do not yet pay on the medium family. Weights rounded to 8 bits, with the search judging every candidate that way, cost 2,269 on synth-4 and nothing measurable on the other two. Phase A (33 development instances at 1 and 2 hours, on the campaign's machine) applies the rule of `PROTOCOL.md` section 8 to all of these, and phase C measures every part on 90 test instances.
 
 ### 6.4 The readout without the network
 
@@ -335,6 +343,35 @@ The start alone beats the best of the nine after 16 hours on: small: 0 of 11 (af
 
 So on the large synthetic family the classical starts read by the readout already beat the nine methods' first hour, and on half of the instances their sixteenth; the learning then adds 23,000 to 36,000 to the start within three minutes there (65,000 on large-graph), which is what puts SpikeTorso 11,900 to 45,762 ahead of the 16-hour best. On the small and medium families the start is behind the nine's first hour everywhere, and the whole lead is learned. The campaign reports the start for every instance (`results/table_start.csv`), and the thesis does not credit the network with a win the start alone already has.
 
+### 6.7 Speed: how long it takes to reach the leaderboard
+
+CPU time on one core of this sandbox (about 1.3 to 2.5 times faster than a core of the campaign server; add 0.4, 0.5
+and 2.3 CPU-seconds of structure precomputation, which five of the ten methods share and which no budget counts)
+until the anytime curve first reaches the target, against the time the nine methods of the OLA 2027 campaign needed
+(their anytime curves, snapshot of 11 November; one core each, cuda-torso on the V100). A curve is written at most
+every 5 seconds or 1 per cent of the elapsed time, so every time is an upper bound by at most that.
+
+| Instance | Target | SpikeTorso, one core here | The nine methods of the OLA 2027 campaign, one core (GPU for cuda-torso) |
+|---|---|---:|---|
+| small-graph | -1,829,919 (Spacekangaroos, ESA board) | 5 CPU-s | none of the nine |
+| small-graph | -1,829,917 (jakeforsey, ESA board) | 5 CPU-s | none of the nine |
+| small-graph | -1,829,665 (cuda-torso, best of the OLA 2027 campaign) | 5 CPU-s | cuda-torso after 41.5 GPU-h |
+| medium-graph | -1,745,122 (Team HRI, ESA board) | 3.1 CPU-min | NE-2 after 621.6 CPU-h |
+| medium-graph | -1,736,698 (jakeforsey, ESA board) | 10 CPU-s | NE-1 after 35.8 CPU-h; NE-2 after 16.7 CPU-h |
+| medium-graph | -1,746,780 (NE-2, best of the OLA 2027 campaign) | 8.0 CPU-min | NE-2 after 621.6 CPU-h |
+| large-graph | -5,493,062 (Spacekangaroos, ESA board) | 6 CPU-s | NE-1 after 498.1 CPU-h; NE-2 after 177.9 CPU-h |
+| large-graph | -5,491,042 (Team HRI, ESA board) | 6 CPU-s | NE-1 after 70.4 CPU-h; NE-2 after 143.6 CPU-h |
+| large-graph | -5,495,794 (NE-1, best of the OLA 2027 campaign) | 12 CPU-s | NE-1 after 602.5 CPU-h |
+
+Three short runs of the final code confirm the first row of each instance with stored submissions, each scored with
+ESA's own evaluation code: after 6 CPU-seconds small-graph scores -1,829,920, after 190 CPU-seconds medium-graph
+-1,745,791, and after 7 CPU-seconds large-graph -5,496,094, each better than the board's first place and, on
+large-graph, than NE-1 after 602.5 CPU-hours. The leaderboard's own entries came from unknown hardware and run times
+and are compared by score only. The same seed gives the same run measured in work (rollouts and evaluations), not in
+seconds: two runs of seed 1 on medium-graph agree at every point of their curves as a function of the evaluations
+done, but one did 10 per cent more evaluations per CPU-second on a less loaded machine (-1,744,778 against
+-1,745,791 at about 180 seconds). The campaign runs every method under the same load, one run per physical core.
+
 ## 7. Relation to earlier work, and what is new
 
 Torso decompositions come from structure-guided MaxSAT solving (Bannach and Hecher 2024), where the torso is solved by
@@ -346,13 +383,15 @@ min-fill; Bodlaender and Koster 2010), as are the elimination tree and its compu
 covered by the restricted decomposition is folklore of graph minor theory; what is new here is to use it as a
 readout: every ordering's decomposition searched, for all widths in one pass, as part of an optimisation method.
 Learned elimination policies exist: a graph-convolutional policy trained by reinforcement learning for treewidth
-(Khakhulin, Schutski and Oseledets 2019), reinforcement learning for fill-in (ReFill, 2025), and NE-1 of the OLA 2027
-study. Weight and node perturbation are standard learning rules for networks without backpropagation (Williams 1992;
+(Khakhulin, Schutski and Oseledets 2019), reinforcement learning for fill-in (ReFill, 2025), graph policy optimisation
+for fill-reducing orderings of sparse matrices (arXiv 2605.17362, May 2026), and NE-1 of the OLA 2027 study; all
+read an ordering at its end, none reads its decomposition. Weight and node perturbation are standard learning rules for networks without backpropagation (Williams 1992;
 Werfel, Xie and Seung 2005; Fiete and Seung 2006); rank utilities and mirrored sampling come from evolution
 strategies (Wierstra et al. 2014; Salimans et al. 2017); adaptive thresholds are intrinsic plasticity (Triesch 2005).
 Spiking networks have been used for graph algorithms and constraint problems (Hamilton, Mintz and Schuman 2019;
-Aimone et al. 2021; Davies et al. 2021); as far as a search on 15 and 17 November 2026 found, none treats vertex
-elimination, treewidth or torso decompositions. Gradient-boosted trees as policy approximators also exist (Gradient
+Aimone et al. 2021; Davies et al. 2021; minimum spanning trees by a pipelined Kruskal's algorithm, arXiv 2505.10771,
+2025); as far as searches on 15, 17 and 18 November 2026 found, none treats vertex elimination, treewidth or torso
+decompositions. Gradient-boosted trees as policy approximators also exist (Gradient
 Boosting Reinforcement Learning, Fuhrer, Tessler and Dalal 2024).
 
 To my knowledge new: torso extraction as a readout (Propositions 1 and 2 as used here, the one-pass algorithm for

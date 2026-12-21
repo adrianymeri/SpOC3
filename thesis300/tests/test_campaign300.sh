@@ -62,9 +62,17 @@ assert pe and all(r["SpikeTorso"] not in ("", None) for r in pe), "pace_endpoint
 ts = list(csv.DictReader(open(os.path.join(t, "results", "table_start.csv"))))
 assert ts and all(int(r["SpikeTorso start (readout, before learning)"]) < 0 for r in ts), "table_start.csv incomplete"
 assert {r["set"] for r in ts} >= {"dev", "test", "pace"}, "table_start.csv lacks a set"
+tt2 = list(csv.DictReader(open(os.path.join(t, "results", "table_time.csv"))))
+assert tt2 and {r["set"] for r in tt2} >= {"test", "pace"}, "table_time.csv incomplete"
+assert any(r["SpikeTorso: seconds to the target"] != "" for r in tt2), "table_time.csv has no SpikeTorso times"
+ta = list(csv.DictReader(open(os.path.join(t, "results", "table_anytime.csv"))))
+assert ta and {r["set"] for r in ta} >= {"test", "pace"}, "table_anytime.csv incomplete"
+ot = list(csv.DictReader(open(os.path.join(t, "results", "official_time.csv"))))
+assert ot and any(r["reference"].startswith("ESA board #1") for r in ot), "official_time.csv incomplete"
 st = open(os.path.join(t, "results", "STATUS.txt")).read()
 assert "ALERTS: none" in st, "alerts in STATUS.txt"
 assert "START ANCHOR:" in st, "no start anchor in STATUS.txt"
+assert "TIME TO TARGET:" in st, "no time to target in STATUS.txt"
 # a level's stored submission is the run's submission at that level
 for r in rows[:6]:
     lf = os.path.join(t, "runs", r["instance"], r["variant"], "levels", f"L{float(r['level_h']):g}h.json")

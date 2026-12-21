@@ -109,7 +109,9 @@ out["@@DEV_TABLE@@"] = "\n".join(dev) + "\n\n" + "\n".join(summ) + \
 # ---- ablations, controls, seeds on one instance per family
 I3 = ("synth-1", "synth-4", "synth-6")
 var = [("base", "SpikeTorso"), ("trees", "with boosted trees"), ("noextract", "no torso extraction"),
-       ("noplastic", "no plasticity"), ("nogrow", "no growth")]
+       ("noplastic", "no plasticity"), ("nogrow", "no growth"), ("nopolish", "no polishing"),
+       ("linear", "weight perturbation only"), ("nospike", "no spike timing"), ("nofill", "no fill inputs"),
+       ("w8", "8-bit weights")]
 abl = ["| Variant | synth-1 (small) | synth-4 (medium) | synth-6 (large) | endpoint widths |", "|---|---:|---:|---:|---|"]
 for v, lab in var:
     cells = [f(score(f"Z_{v}_s1", i)) for i in I3]
@@ -123,8 +125,7 @@ def diff(tag):
     return " / ".join(("n/a" if v is None or b is None else f"{b - v:+,}") for b, v in zip(base, vals))
 
 
-out["@@ABLATION_DIFFS@@"] = (f"with boosted trees {diff('Z_trees_s1')}; no torso extraction {diff('Z_noextract_s1')}; "
-                            f"no plasticity {diff('Z_noplastic_s1')}; no growth {diff('Z_nogrow_s1')}")
+out["@@ABLATION_DIFFS@@"] = "; ".join(f"{lab} {diff(f'Z_{v}_s1')}" for v, lab in var[1:])
 s2 = [score("Z_base_s2", i) for i in I3]
 out["@@SEED_SPREAD@@"] = " / ".join(("n/a" if a is None or b is None else f"{abs(a - b):,}") for a, b in zip(base, s2))
 out["@@ABLATION_TABLE@@"] = "\n".join(abl)
@@ -179,6 +180,60 @@ out["@@START_TABLE@@"] = ("Before it has learned anything SpikeTorso holds its s
                           "readout is the same row of the `noextract` ablation, which ran on those three only.\n\n" + "\n".join(stt) +
                           f"\n\nThe start alone beats the best of the nine after 16 hours on: {summ_st}.")
 out["@@START_SUMMARY@@"] = summ_st
+
+# ---- speed on the ESA instances: CPU time to reach each reference (anytime curves; the T runs are short runs whose
+#      final submissions were scored with ESA's own code)
+SNAP = "/home/claude/snap/ola2027-20261111-2323/runs"
+
+
+def curve(path):
+    out = []
+    if os.path.exists(path):
+        for r in csv.DictReader(open(path)):
+            try:
+                out.append((float(r["budget_s"]), int(float(r["score"]))))
+            except ValueError:
+                pass
+    return out
+
+
+def t_to(rows, target):
+    for b, sc in rows:
+        if sc != 0 and sc <= target:
+            return b
+    return None
+
+
+def ft(t, unit="CPU"):
+    if t is None:
+        return "not reached"
+    if t < 120:
+        return f"{t:.0f} {unit}-s"
+    if t < 7200:
+        return f"{t / 60:.1f} {unit}-min"
+    return f"{t / 3600:.1f} {unit}-h"
+
+
+BOARD3 = {"small-graph": [(-1829919, "Spacekangaroos"), (-1829917, "jakeforsey")],
+          "medium-graph": [(-1745122, "Team HRI"), (-1736698, "jakeforsey")],
+          "large-graph": [(-5493062, "Spacekangaroos"), (-5491042, "Team HRI")]}
+OLA = {"small-graph": (-1829665, "cuda-torso"), "medium-graph": (-1746780, "NE-2"), "large-graph": (-5495794, "NE-1")}
+spd = ["| Instance | Target | SpikeTorso, one core here | The nine methods of the OLA 2027 campaign, one core (GPU for cuda-torso) |",
+       "|---|---|---:|---|"]
+for inst in ("small-graph", "medium-graph", "large-graph"):
+    sp = curve(f"runs/Z_base_s1/{inst}/gbs/anytime.csv") + curve(f"runs/Z600_s1/{inst}/gbs/anytime.csv")
+    ola = {m: curve(f"{SNAP}/{inst}/{m}/anytime.csv") for m in sorted(os.listdir(f"{SNAP}/{inst}"))}
+    lab9 = {"cuda_torso": "cuda-torso", "ne1": "NE-1", "ne2": "NE-2", "ea1": "EA-1", "ea2": "EA-2", "hri": "Team HRI (re-impl.)",
+            "fcmaes": "CMA-ES stand-in", "hc": "Hill Climbing", "nsga2": "EA-3"}
+    for tgt, who in BOARD3[inst] + [OLA[inst]]:
+        kind = "ESA board" if (tgt, who) in BOARD3[inst] else "best of the OLA 2027 campaign"
+        t_sp = min([x for x in (t_to(sorted(curve(f"runs/Z_base_s1/{inst}/gbs/anytime.csv")), tgt),
+                                t_to(sorted(curve(f"runs/Z600_s1/{inst}/gbs/anytime.csv")), tgt)) if x is not None],
+                   default=None)
+        reached = [f"{lab9.get(m, m)} after {ft(t_to(rs, tgt), 'GPU' if m == 'cuda_torso' else 'CPU')}"
+                   for m, rs in ola.items() if t_to(rs, tgt) is not None]
+        spd.append(f"| {inst} | {tgt:,} ({who}, {kind}) | {ft(t_sp)} | {'; '.join(reached) if reached else 'none of the nine'} |")
+out["@@SPEED_TABLE@@"] = "\n".join(spd)
 
 # ---- readout on the nine methods' stored submissions
 rt = json.load(open("readout_table.json"))

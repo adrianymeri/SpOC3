@@ -92,7 +92,10 @@ The ablations of SpikeTorso switch one part off or add one, everything else unch
 (`gbs-noextract`: orderings are read at their end only), no plasticity by node perturbation (`gbs-noplastic`), no
 growth moves (`gbs-nogrow`), no local-search polishing (`gbs-nopolish`), weight perturbation and the readout alone
 (`gbs-linear`), gradient-boosted trees in the potential (`gbs-trees`, LightGBM), no spike-timing inputs
-(`gbs-nospike`), no fill inputs (`gbs-nofill`).
+(`gbs-nospike`), no fill inputs (`gbs-nofill`). One more variant is not a part but a constraint of neuromorphic
+hardware: `gbs-w8` runs every rollout with the network's shared synaptic weights rounded to 8 bits (one scale per
+network) and its thresholds to 16 bits, and the search judges every candidate that way (quantisation-aware). It
+measures what digital neuromorphic precision costs; it never changes the default (section 8).
 
 ## 4. Budgets and the machine
 
@@ -116,10 +119,10 @@ any complete level without losing the comparison at the levels below it.
 
 | Phase | Runs | Instances | Levels | Purpose |
 |---|---|---|---|---|
-| A | SpikeTorso, its eight ablations, `ne1x`, `ne2x` | development set (33) | 1, 2 h | last check on the campaign's machine before the method is frozen |
+| A | SpikeTorso, its eight ablations and `gbs-w8`, `ne1x`, `ne2x` | development set (33) | 1, 2 h | last check on the campaign's machine before the method is frozen |
 | B | eight CPU methods and SpikeTorso; cuda-torso on the GPU | test set (300) | 1, 2, 4, 8 h (GPU 1, 2, 4 h) | the main table |
 | P | eight CPU methods and SpikeTorso; cuda-torso on the GPU | PACE family (33) | 1, 2, 4 h (GPU 1, 2, 4 h) | graphs no generator made |
-| C | the eight ablations | first 30 test instances of each family (90) | 1, 2, 4 h | what each part contributes |
+| C | the eight ablations and `gbs-w8` | first 30 test instances of each family (90) | 1, 2, 4 h | what each part contributes; what 8-bit synapses cost |
 | R | `ne1x`, `ne2x` | the same 90 | 1, 2, 4 h | the readout without the network |
 | D | seed 2 of SpikeTorso, NE-1 and NE-2 | the same 90 | 1, 2, 4, 8 h | run-to-run variation of the three best methods |
 | G | seeds 2 to 5 of SpikeTorso | test set (300) | 1, 2 h | does every seed win, on every instance |
@@ -129,7 +132,7 @@ any complete level without losing the comparison at the levels below it.
 SpikeTorso also runs on each of the three ESA instances on a core of its own from the end of phase A to the end of
 the campaign. Phases B, P, C, R, D, G and F are locked until the unlock; E runs while they wait. If the campaign ends
 before a phase is complete, the phase is reported as incomplete with the levels it has. Without F the phases need
-about 32,000 CPU-hours, 48 days on 28 cores. The GPU needs 1,332 GPU-hours (333 instances, 4 hours each); because
+about 32,500 CPU-hours, 48 days on 28 cores. The GPU needs 1,332 GPU-hours (333 instances, 4 hours each); because
 every GPU round visits the 300 before the PACE family, the main table's GPU column is complete after 1,266 of them
 (53 days) and the PACE family's after all 1,332 (55.5 days). The campaign has about 58 days.
 
@@ -158,10 +161,11 @@ here (on small graphs several methods can reach the same front); they are counte
 **Ablations (phase C).** For each ablation and family, at 4 hours: on how many of the 30 instances the full method is
 better, equal, worse; the exact two-sided sign test and the Wilcoxon signed-rank test on the relative differences;
 the median relative difference. The same at 1 hour describes the early behaviour. A part of the method is said to
-*help* in a family when the full method is better with a Holm-corrected p below 0.05 (24 tests per level), to *hurt*
+*help* in a family when the full method is better with a Holm-corrected p below 0.05 (27 tests per level), to *hurt*
 when the ablation is better by the same criterion, and otherwise *not to make a measurable difference*. For
 `gbs-trees` the direction is reversed: boosted trees help when the variant with trees is better. The thesis states
-whichever of the three the data give, for every part.
+whichever of the three the data give, for every part. For `gbs-w8` the same tests say whether 8-bit synapses cost
+SpikeTorso anything measurable, and the median relative difference says how much.
 
 **The readout (phase R and the stored submissions).** At 4 hours on the 90 instances: SpikeTorso against `ne1x` and
 `ne2x` (does the network still win when the earlier methods have the same readout: wins, sign test, median relative
@@ -179,6 +183,16 @@ to them, and how strong the other methods are. On the development set (final cod
 beat the best of the nine after 1 hour on 10 of the 10 large synthetic instances and after 16 hours on 5 of them, on no
 small or medium instance, and not on large-graph; the thesis reports the count on the test set whatever it is, and it
 does not credit the network with a win the start alone already has.
+
+**Speed: time to target (every run's anytime curve).** For every test and PACE instance and every level L, the target
+is the best score the other methods have at L; for each method, the CPU time (GPU time for cuda-torso) at which its
+anytime curve first reaches the target (`results/table_time.csv`; a curve is written at most every 5 seconds or 1 per
+cent of the elapsed budget, so each time is an upper bound by at most that); SpikeTorso's speed-up at L is L divided
+by its time. Reported per family and level: the median time and speed-up, and on how many instances SpikeTorso
+reaches the target within L. Every method's score after 1, 10 and 30 minutes of its budget comes from the same curves
+(`results/table_anytime.csv`). For the three ESA instances: the CPU time the long runs need to reach each entry of the
+ESA board and the best score of the OLA 2027 campaign, whose budgets are known (`results/official_time.csv`). The
+board's own entries came from unknown hardware and run times, so the board is compared by score only.
 
 **Seeds (phases D, G and F).** For SpikeTorso, NE-1 and NE-2 on the 90 instances: the spread of the seeds' scores (two
 seeds after phase D, three if phase F completes), and whether the worst seed of SpikeTorso still beats the best seed
@@ -212,8 +226,10 @@ else. At 2 hours on the 33 development instances:
   (exact one-sided sign test, p = 0.018) and its median relative difference is not negative in any of the three
   families; the ablation is then the method without trees;
 - a part of the method (plasticity, growth, polishing, the spike-timing inputs) is switched off in the default if
-  its ablation is better than SpikeTorso by the same rule;
-- otherwise the default stays as it is.
+  its ablation is better than SpikeTorso by the same rule; if `gbs-linear` (plasticity, growth and polishing all off)
+  meets the rule, it becomes the default instead, and the three parts are then reported as added to it;
+- otherwise the default stays as it is. `gbs-w8` is a hardware constraint, not a part: whatever phase A shows,
+  it does not change the default.
 
 The choice and the phase-A numbers behind it are recorded in `DEVIATIONS.md`, and the configuration that is frozen
 is the one called SpikeTorso in every test-set table. After the unlock: no change to the code or to `config300.py`

@@ -1,0 +1,8 @@
+  small-graph: n=1357 40 random networks ok; slow reference compared 6 (5s)
+  synth-1: n=1357 40 random networks ok; slow reference compared 6 (5s)
+  medium-graph: n=1399 40 random networks ok; slow reference compared 6 (24s)
+  synth-4: n=1399 40 random networks ok; slow reference compared 6 (40s)
+  large-graph: n=2426 12 random networks ok; slow reference compared 0 (1s)
+
+0 failures
+decoder rc=0

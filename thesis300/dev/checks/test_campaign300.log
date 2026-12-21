@@ -1,7 +1,7 @@
-phase A:     6 runs up to 0.00166667 h  development set: the thesis method, its ablations and the readout controls
+phase A:     8 runs up to 0.00166667 h  development set: the thesis method, its ablations and the readout controls
 phase B:     6 runs up to 0.00333333 h  (test set, locked) test set: every CPU method on the 300 instances
 phase P:     3 runs up to 0.00166667 h  (test set, locked) PACE 2017 family: every CPU method on the 33 instances
-phase C:     1 runs up to 0.00166667 h  (test set, locked) test subset: ablations of the thesis method
+phase C:     2 runs up to 0.00166667 h  (test set, locked) test subset: ablations of the thesis method
 phase R:     1 runs up to 0.00166667 h  (test set, locked) test subset: NE-1 and NE-2 with the torso readout
 phase D:     1 runs up to 0.00333333 h  (test set, locked) test subset: seed 2 of the thesis method, NE-1 and NE-2
 phase G:     4 runs up to 0.00166667 h  (test set, locked) test set: seeds 2 to 5 of the thesis method on all 300 instances
@@ -13,16 +13,16 @@ GPU: 0 instances up to 0.00166667 h
 == phase E runs while the test set is locked; long runs hold their cores
 == unlock
 == stop
-Thesis campaign (300 test instances) -- 2026-11-17 23:42 (server time), end 2099-01-01 00:00:00 (26342.0 days left)
+Thesis campaign (300 test instances) -- 2026-11-18 09:55 (server time), end 2099-01-01 00:00:00 (26341.6 days left)
 STOPPED (thesis300/state/STOP exists; thesis300/start300.sh --resume continues)
-supervisor pid 2066, updated 2026-11-17 23:42:43; 2 CPU runs active; GPU: -; phase G at level 0.00166667 h
+supervisor pid 594, updated 2026-11-18 09:55:13; 2 CPU runs active; GPU: -; phase G at level 0.00166667 h
 test set: UNLOCKED on test at commit None
 
 PHASES: runs that have reached each level
-  A      6 runs   0.00166667 h: 6   complete   (development set: the thesis method, its ablations and the readout controls)
+  A      8 runs   0.00166667 h: 8   complete   (development set: the thesis method, its ablations and the readout controls)
   B      6 runs   0.00166667 h: 6  0.00333333 h: 6   complete   (test set: every CPU method on the 300 instances)
   P      3 runs   0.00166667 h: 3   complete   (PACE 2017 family: every CPU method on the 33 instances)
-  C      1 runs   0.00166667 h: 1   complete   (test subset: ablations of the thesis method)
+  C      2 runs   0.00166667 h: 2   complete   (test subset: ablations of the thesis method)
   R      1 runs   0.00166667 h: 1   complete   (test subset: NE-1 and NE-2 with the torso readout)
   D      1 runs   0.00166667 h: 1  0.00333333 h: 1   complete   (test subset: seed 2 of the thesis method, NE-1 and NE-2)
   G      4 runs   0.00166667 h: 4   complete   (test set: seeds 2 to 5 of the thesis method on all 300 instances)
@@ -30,8 +30,9 @@ PHASES: runs that have reached each level
   F      0 runs   0.00166667 h: 0  0.00333333 h: 0   complete   (test subset: seed 3 of the thesis method, NE-1 and NE-2 (if time remains))
 
 DEVELOPMENT SET, the thesis method and its ablations, at 0.00166667 h per run, 2 instances: wins / mean rank
-  SpikeTorso               wins   2   mean rank 1.00
-  SpikeTorso, no torso extraction wins   0   mean rank 2.00
+  SpikeTorso               wins   1   mean rank 1.50
+  SpikeTorso, no torso extraction wins   0   mean rank 3.00
+  SpikeTorso, 8-bit weights wins   1   mean rank 1.50
 
 DEVELOPMENT SET, the readout control, at 0.00166667 h per run, 2 instances: wins / mean rank
   SpikeTorso               wins   2   mean rank 1.00
@@ -44,14 +45,17 @@ TEST SET, all methods, at 0.00333333 h per run, 2 instances: wins / mean rank
 
 START ANCHOR: SpikeTorso's start alone (classical orderings with the readout, before any learning) beats the best other CPU method at 0.00333333 h on 1 of 2 test instances (small 0/1, medium 1/1, large 0/0); results/table_start.csv
 
+TIME TO TARGET: SpikeTorso reaches the best other CPU method's 0.00333333-hour score within its own 0.00333333 hours on 2 of 2 test instances; median time 0.1 min (small 0.1 min, medium 0.0 min, large -); results/table_time.csv
+
 PACE 2017 FAMILY, all methods, at 0.00166667 h per run, 1 instances: wins / mean rank
   Hill Climbing            wins   0   mean rank 3.00
   NE-1 ANE                 wins   0   mean rank 2.00
   SpikeTorso               wins   1   mean rank 1.00
 
 TEST SUBSET, the thesis method and its ablations, at 0.00166667 h per run, 1 instances: wins / mean rank
-  SpikeTorso               wins   0   mean rank 2.00
-  SpikeTorso, no torso extraction wins   1   mean rank 1.00
+  SpikeTorso               wins   0   mean rank 3.00
+  SpikeTorso, no torso extraction wins   0   mean rank 2.00
+  SpikeTorso, 8-bit weights wins   1   mean rank 1.00
 
 TEST SUBSET, the readout control, at 0.00166667 h per run, 1 instances: wins / mean rank
   SpikeTorso               wins   1   mean rank 1.00
@@ -61,8 +65,8 @@ TEST SUBSET, the readout control, at 0.00166667 h per run, 1 instances: wins / m
 ESA INSTANCES, long runs of SpikeTorso: score, CPU-hours, virtual rank; the board's top entry
   small-graph      -1,829,920        0.1 h   #1   top -1,829,919 Spacekangaroos
 
-checks: 30 level scores, 30 with a stored submission; engine confirmed 30, esa_eval confirmed 30 so far
+checks: 33 level scores, 33 with a stored submission; engine confirmed 33, esa_eval confirmed 33 so far
 ALERTS: none
 
-30 level scores, all stored and re-scored by the engine and by esa_eval
+33 level scores, all stored and re-scored by the engine and by esa_eval
 miniature campaign passed

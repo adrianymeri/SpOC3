@@ -157,9 +157,11 @@ network of an earlier development run lost only 0.08 per cent at 8 bits, so the 
 depends on the run). Threshold noise is harder still: medium-graph loses 12 per cent at noise of 0.001 of the weight
 scale and 29 per cent at 0.003; small-graph loses nothing at 0.003 and 2.4 per cent at 0.01; large-graph 0.5 per cent
 at 0.1 (`dev/probe/quant_probe.py`, `noise_probe.py`; one rollout of each final development run's network, ten noisy
-ones per level). The method therefore needs deterministic digital arithmetic with potentials of at least 12 bits,
-as on Loihi 2 or SpiNNaker 2, not analog neurons; learning under the chip's own precision would be the step before a
-mapping.
+ones per level). The method therefore needs deterministic digital arithmetic, as on Loihi 2 or SpiNNaker 2, not
+analog neurons, and either potentials of at least 12 bits or learning under the chip's own precision. The variant
+`gbs-w8` does the latter: every rollout runs with the weights rounded to 8 bits (one scale per network) and the thresholds to
+16 bits, and the search judges every candidate that way. Section 6.3 gives its development numbers; the campaign
+measures it on 90 test instances (phase C).
 
 ## 5. Learning
 
@@ -234,6 +236,25 @@ scores, results/fair_synthetic.csv). Every score is the score of a stored submis
 
 @@START_TABLE@@
 
+### 6.7 Speed: how long it takes to reach the leaderboard
+
+CPU time on one core of this sandbox (about 1.3 to 2.5 times faster than a core of the campaign server; add 0.4, 0.5
+and 2.3 CPU-seconds of structure precomputation, which five of the ten methods share and which no budget counts)
+until the anytime curve first reaches the target, against the time the nine methods of the OLA 2027 campaign needed
+(their anytime curves, snapshot of 11 November; one core each, cuda-torso on the V100). A curve is written at most
+every 5 seconds or 1 per cent of the elapsed time, so every time is an upper bound by at most that.
+
+@@SPEED_TABLE@@
+
+Three short runs of the final code confirm the first row of each instance with stored submissions, each scored with
+ESA's own evaluation code: after 6 CPU-seconds small-graph scores -1,829,920, after 190 CPU-seconds medium-graph
+-1,745,791, and after 7 CPU-seconds large-graph -5,496,094, each better than the board's first place and, on
+large-graph, than NE-1 after 602.5 CPU-hours. The leaderboard's own entries came from unknown hardware and run times
+and are compared by score only. The same seed gives the same run measured in work (rollouts and evaluations), not in
+seconds: two runs of seed 1 on medium-graph agree at every point of their curves as a function of the evaluations
+done, but one did 10 per cent more evaluations per CPU-second on a less loaded machine (-1,744,778 against
+-1,745,791 at about 180 seconds). The campaign runs every method under the same load, one run per physical core.
+
 ## 7. Relation to earlier work, and what is new
 
 Torso decompositions come from structure-guided MaxSAT solving (Bannach and Hecher 2024), where the torso is solved by
@@ -245,13 +266,15 @@ min-fill; Bodlaender and Koster 2010), as are the elimination tree and its compu
 covered by the restricted decomposition is folklore of graph minor theory; what is new here is to use it as a
 readout: every ordering's decomposition searched, for all widths in one pass, as part of an optimisation method.
 Learned elimination policies exist: a graph-convolutional policy trained by reinforcement learning for treewidth
-(Khakhulin, Schutski and Oseledets 2019), reinforcement learning for fill-in (ReFill, 2025), and NE-1 of the OLA 2027
-study. Weight and node perturbation are standard learning rules for networks without backpropagation (Williams 1992;
+(Khakhulin, Schutski and Oseledets 2019), reinforcement learning for fill-in (ReFill, 2025), graph policy optimisation
+for fill-reducing orderings of sparse matrices (arXiv 2605.17362, May 2026), and NE-1 of the OLA 2027 study; all
+read an ordering at its end, none reads its decomposition. Weight and node perturbation are standard learning rules for networks without backpropagation (Williams 1992;
 Werfel, Xie and Seung 2005; Fiete and Seung 2006); rank utilities and mirrored sampling come from evolution
 strategies (Wierstra et al. 2014; Salimans et al. 2017); adaptive thresholds are intrinsic plasticity (Triesch 2005).
 Spiking networks have been used for graph algorithms and constraint problems (Hamilton, Mintz and Schuman 2019;
-Aimone et al. 2021; Davies et al. 2021); as far as a search on 15 and 17 November 2026 found, none treats vertex
-elimination, treewidth or torso decompositions. Gradient-boosted trees as policy approximators also exist (Gradient
+Aimone et al. 2021; Davies et al. 2021; minimum spanning trees by a pipelined Kruskal's algorithm, arXiv 2505.10771,
+2025); as far as searches on 15, 17 and 18 November 2026 found, none treats vertex elimination, treewidth or torso
+decompositions. Gradient-boosted trees as policy approximators also exist (Gradient
 Boosting Reinforcement Learning, Fuhrer, Tessler and Dalal 2024).
 
 To my knowledge new: torso extraction as a readout (Propositions 1 and 2 as used here, the one-pass algorithm for

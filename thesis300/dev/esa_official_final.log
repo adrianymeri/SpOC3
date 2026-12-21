@@ -60,3 +60,23 @@ ok  synth-1       ne1     n=1357  vectors=13 campaign  -1,826,954  ESA    -1,826
 ok  synth-1       ne1x    n=1357  vectors=13 campaign  -1,827,273  ESA    -1,827,273  format=True capped=0     0.9s
 ok  synth-1       ne2x    n=1357  vectors=15 campaign  -1,826,821  ESA    -1,826,821  format=True capped=0     1.2s
 DONE 9 submissions scored with ESA's code, 0 problems
+ok  synth-6       gbs     n=2426  vectors=20 campaign  -5,443,259  ESA    -5,443,259  format=True capped=0    50.7s
+ok  synth-6       gbs     n=2426  vectors=20 campaign  -5,448,936  ESA    -5,448,936  format=True capped=0    51.2s
+ok  synth-6       gbs     n=2426  vectors=20 campaign  -5,446,091  ESA    -5,446,091  format=True capped=0    43.3s
+ok  synth-6       gbs     n=2426  vectors=20 campaign  -5,449,611  ESA    -5,449,611  format=True capped=0    43.0s
+ok  synth-4       gbs     n=1399  vectors=20 campaign  -1,677,970  ESA    -1,677,970  format=True capped=0    25.4s
+ok  synth-4       gbs     n=1399  vectors=20 campaign  -1,663,482  ESA    -1,663,482  format=True capped=0    12.1s
+ok  synth-6       gbs     n=2426  vectors=20 campaign  -5,448,794  ESA    -5,448,794  format=True capped=0    43.5s
+ok  synth-4       gbs     n=1399  vectors=20 campaign  -1,681,755  ESA    -1,681,755  format=True capped=0    24.5s
+ok  synth-4       gbs     n=1399  vectors=20 campaign  -1,677,371  ESA    -1,677,371  format=True capped=0    29.9s
+ok  synth-1       gbs     n=1357  vectors=11 campaign  -1,828,655  ESA    -1,828,655  format=True capped=0     1.0s
+ok  synth-1       gbs     n=1357  vectors=11 campaign  -1,828,403  ESA    -1,828,403  format=True capped=0     1.0s
+ok  synth-1       gbs     n=1357  vectors=11 campaign  -1,828,683  ESA    -1,828,683  format=True capped=0     1.0s
+ok  synth-1       gbs     n=1357  vectors=11 campaign  -1,828,687  ESA    -1,828,687  format=True capped=0     1.0s
+ok  synth-1       gbs     n=1357  vectors=11 campaign  -1,828,693  ESA    -1,828,693  format=True capped=0     1.0s
+ok  synth-4       gbs     n=1399  vectors=20 campaign  -1,675,384  ESA    -1,675,384  format=True capped=0    21.2s
+DONE 15 submissions scored with ESA's code, 0 problems
+ok  large-graph   gbs     n=2426  vectors=20 campaign  -5,496,094  ESA    -5,496,094  format=True capped=0    26.0s
+ok  medium-graph  gbs     n=1399  vectors=20 campaign  -1,745,791  ESA    -1,745,791  format=True capped=0     7.4s
+ok  small-graph   gbs     n=1357  vectors=16 campaign  -1,829,920  ESA    -1,829,920  format=True capped=0     0.7s
+DONE 3 submissions scored with ESA's code, 0 problems

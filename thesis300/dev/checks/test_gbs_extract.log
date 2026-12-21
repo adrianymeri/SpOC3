@@ -1,0 +1,12 @@
+  small-graph: n=1357 connected=True 9 orderings, 108 extracted orderings checked (6 also with esa_eval), 4 forced heads
+  synth-1: n=1357 connected=True 9 orderings, 108 extracted orderings checked (6 also with esa_eval), 4 forced heads
+  medium-graph: n=1399 connected=True 9 orderings, 108 extracted orderings checked (6 also with esa_eval), 4 forced heads
+  synth-4: n=1399 connected=True 9 orderings, 108 extracted orderings checked (6 also with esa_eval), 4 forced heads
+  large-graph: n=2426 connected=True 9 orderings, 108 extracted orderings checked (0 also with esa_eval), 4 forced heads
+  synth-6: n=2426 connected=True 9 orderings, 108 extracted orderings checked (0 also with esa_eval), 4 forced heads
+  exhaustive: 206 random graphs with 6 to 8 vertices, 601,920 orderings, every width: the extraction never beats the exact front and never loses to the ordering's end
+  determinism [default]: 220 steps on synth-1, score -1,828,594, work 2611, pulls {'lin': 139, 'ls': 77, 'np': 3, 'grow': 1}: same twice and across a restore
+  determinism [with trees]: 220 steps on synth-1, score -1,828,604, work 3445, pulls {'lin': 169, 'tree': 2, 'ls': 26, 'np': 14, 'grow': 9}: same twice and across a restore
+
+0 failures (128s)
+extract rc=0

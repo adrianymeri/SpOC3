@@ -27,10 +27,10 @@ Both CPU and GPU, at the same time, on the OLA 2027 server:
 
 | Phase | What | Runs | Levels | CPU-hours |
 |---|---|---:|---|---:|
-| A | SpikeTorso, its eight ablations and the two readout controls on the development set (3 ESA instances, synth-1..30) | 363 | 1, 2 h | 726 |
+| A | SpikeTorso, its eight ablations, the 8-bit variant and the two readout controls on the development set (3 ESA instances, synth-1..30) | 396 | 1, 2 h | 792 |
 | B | the eight CPU methods and SpikeTorso on the 300 test instances | 2,700 | 1, 2, 4, 8 h | 21,600 |
 | P | the eight CPU methods and SpikeTorso on the 33 PACE 2017 instances | 297 | 1, 2, 4 h | 1,188 |
-| C | the eight ablations on 90 test instances | 720 | 1, 2, 4 h | 2,880 |
+| C | the eight ablations and the 8-bit variant on 90 test instances | 810 | 1, 2, 4 h | 3,240 |
 | R | NE-1 and NE-2 with SpikeTorso's readout on the same 90 | 180 | 1, 2, 4 h | 720 |
 | D | seed 2 of SpikeTorso, NE-1 and NE-2 on the same 90 | 270 | 1, 2, 4, 8 h | 2,160 |
 | G | seeds 2 to 5 of SpikeTorso on all 300 test instances | 1,200 | 1, 2 h | 2,220 |

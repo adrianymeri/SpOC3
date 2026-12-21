@@ -126,7 +126,9 @@ BASELINES_CPU = ["fcmaes", "hri", "hc", "ea1", "ea2", "nsga2", "ne1", "ne2"]
 GPU_METHOD = "cuda_torso"
 PROPOSED = "gbs"
 ABLATIONS = ["gbs-noextract", "gbs-noplastic", "gbs-nogrow", "gbs-nopolish", "gbs-linear", "gbs-trees",
-             "gbs-nospike", "gbs-nofill"]
+             "gbs-nospike", "gbs-nofill", "gbs-w8"]
+# gbs-w8 is not a part of the method but a hardware constraint (8-bit synapses); it never changes the default
+HARDWARE_VARIANTS = ["gbs-w8"]
 # the readout given to the two strongest earlier methods (campaign/methods/readout.py): a control
 READOUT_CONTROLS = ["ne1x", "ne2x"]
 SEEDS_EXTRA = [2, 3]
@@ -153,6 +155,8 @@ VARIANT.update({
     "gbs-nospike": {"method": "gbs", "params": {"mask": ["first spike time", "last spike time"]}, "seed": 1},
     # no fill inputs (fill bound, outside share)
     "gbs-nofill": {"method": "gbs", "params": {"mask": ["fill bound", "outside share"]}, "seed": 1},
+    # hardware precision: every rollout with the shared synaptic weights rounded to 8 bits (quantisation-aware search)
+    "gbs-w8": {"method": "gbs", "params": {"quant_bits": 8}, "seed": 1},
 })
 for _m in SEEDED:
     for _s in SEEDS_EXTRA:
@@ -174,6 +178,7 @@ LABEL = {
     "gbs-nogrow": f"{NAME}, no growth", "gbs-nopolish": f"{NAME}, no polishing",
     "gbs-linear": f"{NAME}, weight perturbation only", "gbs-trees": f"{NAME}, with boosted trees",
     "gbs-nospike": f"{NAME}, no spike timing", "gbs-nofill": f"{NAME}, no fill inputs",
+    "gbs-w8": f"{NAME}, 8-bit weights",
 }
 for _m in SEEDED:
     for _s in SEEDS_EXTRA:

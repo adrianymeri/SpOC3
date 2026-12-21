@@ -20,6 +20,11 @@ levels/L<h>h.json} and writes
     results/pace_endpoint.csv   PACE 2017 family: every method's endpoint width against the exact treewidth
     results/table_start.csv     the thesis method's start (before any learning, with and without the readout)
                                 against its own score and the best other method's at every level
+    results/table_time.csv      time to target: for every level, how long each method needs to reach the best
+                                score any other method has at that level, and the thesis method's speed-up
+    results/official_time.csv   the long runs on the ESA instances: when each board entry and the OLA 2027 best
+                                were reached
+    results/table_anytime.csv   every method's score after 1, 10 and 30 minutes of its budget
     results/official.csv        the thesis method on the ESA instances: score over CPU time
     results/STATUS.txt          the terminal view (thesis300/status300.sh)
 
@@ -369,6 +374,24 @@ def start_score(by, inst, variant):
     return next((sc for bud, w, sc, kind in r["rows"] if kind == "init" and sc != 0), None)
 
 
+def time_to(rows, target):
+    """The budget (CPU-seconds; GPU-seconds for cuda-torso) at which an anytime curve first reaches a score at or
+    below target, or None. A row is written at most every max(5 s, 1 % of the elapsed budget), so a time is an upper
+    bound by at most that much."""
+    for bud, w, sc, kind in rows:
+        if sc != 0 and sc <= target:
+            return bud
+    return None
+
+
+# the nine methods' best scores on the ESA instances in the OLA 2027 campaign (snapshot of 11 November 2026, every
+# score checked with ESA's own code): the references the thesis method's long runs are timed against, with the
+# budget each needed
+OLA_BEST = {"small-graph": (-1829665, "cuda-torso", "41.5 GPU-h"),
+            "medium-graph": (-1746780, "NE-2", "621.6 CPU-h"),
+            "large-graph": (-5495794, "NE-1", "602.5 CPU-h")}
+
+
 def best_other(by, inst, h, variants):
     """The best score among `variants` at level h, the method that has it, and how many have the level."""
     vals = [(cell(by, inst, m, h), m) for m in variants]
@@ -527,6 +550,71 @@ def build(esa_seconds=ESA_SECONDS):
                f"{C.NAME} start without the readout", f"{C.NAME} at the level", "best other method at the level",
                "best other method", "other methods with the level", "start already better"], rows)
 
+    # table_time.csv: time to target. At every level of the main table (and of phase P), the target is the best score
+    # any other method has at that level; for every method, the time its anytime curve first reaches it, and the
+    # thesis method's speed-up (the level divided by its time).
+    rows = []
+    for insts, levels, setname in ((C.TEST, C.LEVELS_H, "test"), (C.PACE, pace_levels, "pace")):
+        for inst in insts:
+            for h in levels:
+                bo, bm, cnt = best_other(by, inst, h, others)
+                if bo is None:
+                    continue
+                times = []
+                for m in C.TABLE_METHODS:
+                    r = by.get((inst, m))
+                    t = None if r is None else time_to(r["rows"], bo)
+                    times.append("" if t is None else round(t, 1))
+                rs = by.get((inst, C.PROPOSED))
+                t_sp = None if rs is None else time_to(rs["rows"], bo)
+                speed = "" if t_sp is None else round(h * 3600.0 / max(t_sp, 1.0), 1)
+                rows.append([inst, setname, C.FAMILY[inst], h, bo, C.LABEL.get(bm, bm), cnt] + times + [speed])
+    write_csv(os.path.join(C.RESULTS, "table_time.csv"),
+              ["instance", "set", "family", "level_h", "target: best other method at the level", "by",
+               "other methods with the level"] + [f"{C.LABEL[m]}: seconds to the target" for m in C.TABLE_METHODS]
+              + [f"{C.NAME}: speed-up (level / its time)"], rows)
+
+    # table_anytime.csv: every method's score after 1, 10 and 30 minutes of its own budget, read from its anytime
+    # curve (the best row at or before the mark; rows lag an improvement by at most max(5 s, 1 %), for every method)
+    marks_s = [60, 600, 1800] if C.LEVELS_H[0] >= 1 else [round(h * 1800.0, 1) for h in C.LEVELS_H[:2]]  # test mode
+    rows = []
+    for insts, setname in ((C.TEST, "test"), (C.PACE, "pace")):
+        for inst in insts:
+            vals = []
+            for m in C.TABLE_METHODS:
+                r = by.get((inst, m))
+                for L in marks_s:
+                    sc = None
+                    if r is not None and r["budget_s"] >= L:
+                        for bud, w, s_, kind in r["rows"]:
+                            if bud <= L and s_ != 0:
+                                sc = s_ if sc is None else min(sc, s_)
+                    vals.append("" if sc is None else sc)
+            if any(v != "" for v in vals):
+                rows.append([inst, setname, C.FAMILY[inst]] + vals)
+    write_csv(os.path.join(C.RESULTS, "table_anytime.csv"),
+              ["instance", "set", "family"] + [f"{C.LABEL[m]}: {L / 60:g} min" for m in C.TABLE_METHODS for L in marks_s],
+              rows)
+
+    # official_time.csv: the long runs on the ESA instances against every entry of the board and against the best
+    # of the OLA 2027 campaign: when each was reached (CPU-hours of the run), and the score now
+    rows = []
+    for inst, variant in C.LONG_RUNS:
+        r = by.get((inst, variant))
+        if r is None:
+            continue
+        refs = [(sc, f"ESA board #{k}: {team}") for k, (sc, team) in enumerate(B.get(inst, []), 1)]
+        if inst in OLA_BEST:
+            sc, m, bud = OLA_BEST[inst]
+            refs.append((sc, f"OLA 2027 best: {m} after {bud}"))
+        for sc, lab in sorted(refs):
+            t = time_to(r["rows"], sc)
+            rows.append([inst, variant, lab, sc, "" if t is None else round(t / 3600.0, 4),
+                         "" if r["score"] is None else r["score"], round(r["budget_s"] / 3600.0, 2)])
+    write_csv(os.path.join(C.RESULTS, "official_time.csv"),
+              ["instance", "variant", "reference", "reference score", "CPU-hours to reach it", "score now",
+               "CPU-hours so far"], rows)
+
     # every seed of the thesis method on the whole test set
     allseeds = [C.PROPOSED] + [f"{C.PROPOSED}@{k}" for k in C.SEEDS_ALL if f"{C.PROPOSED}@{k}" in C.VARIANT]
     simple_table("table_seeds_all.csv", C.TEST, allseeds, C.LEVELS_H)
@@ -646,6 +734,25 @@ def status_txt(runs, by, sup, B):
         out.append(f"START ANCHOR: {C.NAME}'s start alone (classical orderings with the readout, before any learning) "
                    f"beats the best other CPU method at {L:g} h on {tot} of {cnt} test instances ({', '.join(parts)}); "
                    f"results/table_start.csv")
+        out.append("")
+        # time to target: how long the thesis method needs to reach the best other CPU method's score at L
+        ts, fams = [], {f: [] for f in C.FAMILIES}
+        for i in C.TEST:
+            bo = best_other(by, i, L, oth)[0]
+            r = by.get((i, C.PROPOSED))
+            if bo is None or r is None:
+                continue
+            t = time_to(r["rows"], bo)
+            ts.append(t)
+            fams[C.FAMILY[i]].append(t)
+
+        def med(v):
+            v = sorted(x for x in v if x is not None)
+            return "-" if not v else (f"{v[len(v) // 2] / 60:.1f} min" if v[len(v) // 2] < 7200 else f"{v[len(v) // 2] / 3600:.1f} h")
+        within = sum(1 for t in ts if t is not None and t <= L * 3600 + 1)
+        out.append(f"TIME TO TARGET: {C.NAME} reaches the best other CPU method's {L:g}-hour score within its own {L:g} hours "
+                   f"on {within} of {len(ts)} test instances; median time {med(ts)} ("
+                   + ", ".join(f"{f} {med(v)}" for f, v in fams.items()) + "); results/table_time.csv")
         out.append("")
     block("PACE 2017 FAMILY, all methods", C.PACE, C.TABLE_METHODS, C.SUBSET_LEVELS_H)
     block("TEST SUBSET, the thesis method and its ablations", C.SUBSET, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
