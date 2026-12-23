@@ -1,0 +1,16 @@
+he149    fcmaes                 ok    score 0 budget 22.0 init at 3.5 s, peak 418 MB, wall 23 s
+he149    hri                    ok    score 0 budget 22.1 init at 0.0 s, peak 35 MB, wall 23 s
+he149    hc                     ok    score 0 budget 22.5 init at 0.4 s, peak 67 MB, wall 24 s
+he149    ea1                    ok    score 0 budget 22.0 init at 5.9 s, peak 77 MB, wall 23 s
+he149    ea2                    ok    score 0 budget 22.0 init at 0.6 s, peak 40 MB, wall 23 s
+he149    nsga2                  ok    score 0 budget 22.4 init at 3.9 s, peak 46 MB, wall 23 s
+he149    ne1                    ok    score 0 budget 22.0 init at 0.6 s, peak 40 MB, wall 23 s
+he149    ne2                    ok    score 0 budget 22.0 init at 2.1 s, peak 40 MB, wall 23 s
+he149    ne1xs                  ok    score 0 budget 22.0 init at 0.8 s, peak 40 MB, wall 23 s
+he149    ne2xs                  ok    score 0 budget 22.0 init at 2.7 s, peak 40 MB, wall 23 s
+he149    gbs                    ok    score 0 budget 22.5 init at 0.7 s, peak 43 MB, wall 23 s
+he149    gbs-star-rest          ok    score 0 budget 23.2 init at 0.8 s, peak 44 MB, wall 29 s
+he149    gbs-star-rest-local    ok    score 0 budget 27.9 init at 27.9 s, peak 39 MB, wall 42 s
+he149    gbs-trees              ok    score 0 budget 23.1 init at 0.9 s, peak 43 MB, wall 36 s
+he149    rgx                    ok    score 0 budget 22.3 init at 0.8 s, peak 42 MB, wall 34 s
+he149    rgxs                   ok    score 0 budget 22.3 init at 0.8 s, peak 44 MB, wall 34 s

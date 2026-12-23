@@ -22,40 +22,49 @@ Instances
 Variants (a run is one variant on one instance, in runs/<instance>/<variant>)
     the eight CPU methods of the OLA 2027 campaign, unchanged
     cuda_torso        Spacekangaroos' method on the GPU, unchanged
-    gbs               the thesis method (campaign/methods/gbsnn.py)
-    gbs-*             its ablations: one component switched off or added
-    ne1x, ne2x        NE-1 and NE-2 with the thesis method's readout (campaign/methods/readout.py):
-                      a control that separates the readout from the network
-    rgx               the learning control (same file): min-fill and min-degree with random priorities,
-                      restarted, read by the thesis method's readout; nothing is learned
+    gbs, gbs-...      the candidate configurations of the thesis method and the parts
+                      switched off or added, on the development set (phase A); the picked
+                      candidate's runs go on there as phase E and the long runs
+    spk               SpikeTorso as it is frozen for the test set: the candidate that
+                      select300.py picks from phase A by the rule of PROTOCOL.md,
+                      section 8, and writes to state/selection.json
+    spk-...           its ablations: one part switched off, on or replaced
+    rgx, rgxs         the learning control (campaign/methods/readout.py): min-fill and
+                      min-degree with random priorities, restarted, read by the thesis
+                      method's readout without (rgx) or with (rgxs) stars of parts;
+                      nothing is learned. The better one on the development set is the
+                      control of the test phases
+    ne1x, ne2x, ne1xs, ne2xs   NE-1 and NE-2 with that readout (same file)
+    fc, tamaki        two PACE 2017 treewidth solvers (pace_ref.py)
     <variant>@<k>     the same variant with seed k (seed 1 has no suffix)
 
 Phases, in this order of priority. A phase advances in rounds: nobody gets
 the next level of CPU time until every run of the phase has reached the
-current one, so a complete table exists at every level.
-    A  development     gbs, its ablations and the controls on the development set (1 and 2 h)
-    B  test            the eight CPU methods, rgx and gbs on the 300 test instances (1, 2, 4, 8 h);
+current one, so a complete table exists at every level. Cores that a round
+leaves idle at its end take runs of the phases behind it.
+    A  development     the candidates, the controls and the parts on the development set (1 and 2 h)
+    B  test            the eight CPU methods, the control and spk on the 300 test instances (1, 2, 4 h);
                        cuda_torso on the GPU (1, 2, 4 h)
-    P  PACE            the eight CPU methods, rgx and gbs on the 33 PACE instances (1, 2, 4 h);
-                       cuda_torso on the GPU (1, 2, 4 h)
-    H  hard PACE       the eight CPU methods, rgx and gbs on the 58 hard PACE instances (1, 2, 4 h)
+    P  PACE            the same on the 33 PACE instances (1, 2, 4 h); cuda_torso on the GPU after the 300
+    H  hard PACE       the eight CPU methods, the control and spk on the 58 hard PACE instances (1, 2, 4 h)
     C  ablations       the ablations on the subset (1, 2, 4 h)
     R  readout         NE-1 and NE-2 with the readout on the subset (1, 2, 4 h)
-    D  seed 2          gbs, NE-1 and NE-2 with a second seed on the subset (1, 2, 4, 8 h)
-    G  seeds 2 and 3   gbs alone on all 300 test instances (1 and 2 h)
-    E  dev, longer     gbs on the development set up to the OLA campaign's levels
-    K  references      not run by the supervisor: two PACE 2017 treewidth solvers on every test instance, 1 CPU-hour
-                       each, on the cores that the phases above have freed (thesis300/pace_ref.py)
-B, P, H, C, R, D and G touch the test set and wait for thesis300/state/TEST_UNLOCKED,
-which thesis300/unlock_test.sh writes together with the commit that is then
-frozen. While they wait, E runs.
+    D  seed 2          spk, NE-1 and NE-2 with a second seed on the subset (1, 2, 4 h)
+    G  seeds 2 and 3   spk alone on all 300 test instances (1 and 2 h)
+    K  references      two PACE 2017 treewidth solvers on every test instance (1 CPU-hour each)
+    B8 test, 8 h       phase B's runs continued to 8 h
+    D8 seed 2, 8 h     phase D's runs continued to 8 h
+    E  dev, longer     the picked candidate on synth-1..30 at the OLA campaign's levels (up to 20 h)
+Everything a table of the thesis needs is in A to K; B8, D8 and E come last because the primary
+outcome is read at 4 h. A picks the configuration and opens the test set by itself (select300.py,
+unlock_test.sh; PROTOCOL.md, section 8): from the start of phase A no human decision is left.
 
-Long runs: gbs on the three ESA instances, one core each, from the end of
-phase A to the end of the campaign.
+Long runs: the picked candidate on the three ESA instances, one core each, from the selection to the end.
 """
 
 from __future__ import annotations
 
+import json as _json
 import os
 import sys
 
@@ -68,6 +77,7 @@ DATA_PACE = os.path.join(REPO, "data_pace")
 RUNS = os.path.join(HERE, "runs")
 RESULTS = os.path.join(HERE, "results")
 STATE = os.path.join(HERE, "state")
+REFERENCE = os.path.join(HERE, "ref")       # the treewidth solvers of phase K (install_ref.sh)
 # the GPU setup (campaign/gpu/setup.sh) keeps its settings with the OLA campaign's files
 GPU_STATE = os.path.join(CAMPAIGN, "state")
 
@@ -101,7 +111,6 @@ for _f in FAMILIES:
 N_VERTICES = {"small": 1357, "medium": 1399, "large": 2426}
 
 # the out-of-family test family (thesis300/pace300.py): frozen in instances_pace.json, built into data_pace/
-import json as _json
 _PACE_DOC = _json.load(open(os.path.join(HERE, "instances_pace.json")))
 PACE = [r["name"] for r in _PACE_DOC["instances"]]
 PACE_TREEWIDTH = {r["name"]: r["treewidth"] for r in _PACE_DOC["instances"]}
@@ -142,128 +151,130 @@ def instance_path(name):
 # sheet order of the competitors and of the earlier methods of this work
 BASELINES_CPU = ["fcmaes", "hri", "hc", "ea1", "ea2", "nsga2", "ne1", "ne2"]
 GPU_METHOD = "cuda_torso"
-PROPOSED = "gbs"
-ABLATIONS = ["gbs-noextract", "gbs-noplastic", "gbs-nogrow", "gbs-nopolish", "gbs-linear", "gbs-trees",
-             "gbs-nospike", "gbs-nofill", "gbs-local", "gbs-rest", "gbs-w8"]
-# gbs-w8 is not a part of the method but a hardware constraint (8-bit synapses); it never changes the default
-HARDWARE_VARIANTS = ["gbs-w8"]
-# the readout given to the two strongest earlier methods (campaign/methods/readout.py): a control
-READOUT_CONTROLS = ["ne1x", "ne2x"]
-# the readout with no method behind it (same file): randomised min-fill and min-degree, restarted. What the thesis
-# method gains over it is what its learning is worth, so it runs wherever the thesis method is compared (A, B, P, H)
-LEARNING_CONTROL = "rgx"
-SEEDS_EXTRA = [2, 3]
-SEEDED = ["gbs", "ne1", "ne2"]
-SEED_VARIANTS = [f"{m}@{s}" for m in SEEDED for s in SEEDS_EXTRA]
-# further seeds of the thesis method alone, on the whole test set (phase G)
-SEEDS_ALL = [2, 3]
+PROPOSED = "spk"                        # SpikeTorso as frozen for the test set (its parameters: state/selection.json)
 
-VARIANT = {m: {"method": m, "params": {}, "seed": 1}
-           for m in BASELINES_CPU + [PROPOSED] + READOUT_CONTROLS + [LEARNING_CONTROL]}
-VARIANT.update({
-    # no torso extraction: every ordering is read at its end only, as the score reads it
-    "gbs-noextract": {"method": "gbs", "params": {"extract": False}, "seed": 1},
-    # no plasticity arm (no node perturbation of the thresholds)
-    "gbs-noplastic": {"method": "gbs", "params": {"plastic": False}, "seed": 1},
-    # no growth arm (no set-space moves on the head)
-    "gbs-nogrow": {"method": "gbs", "params": {"grow": False}, "seed": 1},
-    # no local-search polishing of the archive's elites
-    "gbs-nopolish": {"method": "gbs", "params": {"polish": False}, "seed": 1},
-    # weight perturbation and the readout alone: no plasticity, no growth, no polishing
-    "gbs-linear": {"method": "gbs", "params": {"plastic": False, "grow": False, "polish": False}, "seed": 1},
-    # with gradient-boosted trees in the potential: the boosted arm and the tree step of the plasticity arm
-    "gbs-trees": {"method": "gbs", "params": {"gbdt": True}, "seed": 1},
-    # no spike-timing inputs (time of the first and of the last spike received)
-    "gbs-nospike": {"method": "gbs", "params": {"mask": ["first spike time", "last spike time"]}, "seed": 1},
-    # no fill inputs (fill bound, outside share)
-    "gbs-nofill": {"method": "gbs", "params": {"mask": ["fill bound", "outside share"]}, "seed": 1},
-    # strictly local inputs: only what a neuron can measure from its own spikes. Hidden are the twelve static inputs
-    # (computed before the run: degree, core number, twin-class and clique size, eight spectral coordinates) and the
-    # two live inputs that need those classes (twin share, clique quota); no input shows the target width then
-    "gbs-local": {"method": "gbs", "params": {"mask": ["static", "twin share alive", "clique quota deficit"]}, "seed": 1},
-    # with restarts: one more arm, rollouts of min-fill, min-degree and the incumbent network with fresh random
-    # thresholds (the learning control's search inside the method; a rollout that beats a specialist becomes one)
-    "gbs-rest": {"method": "gbs", "params": {"restart": True}, "seed": 1},
-    # hardware precision: every rollout with the shared synaptic weights rounded to 8 bits (quantisation-aware search)
-    "gbs-w8": {"method": "gbs", "params": {"quant_bits": 8}, "seed": 1},
-})
-for _m in SEEDED:
-    for _s in SEEDS_EXTRA:
-        VARIANT[f"{_m}@{_s}"] = {"method": _m, "params": {}, "seed": _s}
-for _s in SEEDS_ALL:
-    VARIANT[f"gbs@{_s}"] = {"method": "gbs", "params": {}, "seed": _s}
-VARIANT[GPU_METHOD] = {"method": GPU_METHOD, "params": {}, "seed": 1, "gpu": True}
+# strictly local inputs: only what a neuron can measure from its own spikes. Hidden are the twelve static inputs
+# (computed before the run: degree, core number, twin-class and clique size, eight spectral coordinates) and the
+# two live inputs that need those classes (twin share, clique quota); no input shows the target width then
+LOCAL = ["static", "twin share alive", "clique quota deficit"]
+# the candidate configurations, simplest first: phase A runs them, select300.py picks one
+CANDIDATES = {
+    # the configuration of 21 November 2026
+    "gbs": {},
+    # with two parts more: the readout also reads stars of parts (METHOD.md, Proposition 6), at the archive's widths,
+    # and one more arm restarts min-fill, min-degree and the incumbent network with fresh random thresholds (the
+    # learning control's search inside the method; a rollout that beats a specialist becomes one)
+    "gbs-star-rest": {"star": True, "restart": True},
+    # the same, strictly local: a neuron sees only what it can measure from its own spikes (eight inputs), nothing
+    # is computed from the whole graph beforehand, and the network makes its own first orderings
+    "gbs-star-rest-local": {"star": True, "restart": True, "mask": LOCAL, "start": "network"},
+}
+# the learning control: the readout with no method behind it (campaign/methods/readout.py): randomised min-fill and
+# min-degree, restarted. What the thesis method gains over it is what its learning is worth, so it runs wherever the
+# thesis method is compared (A, B, P, H). With and without stars; the better one on the development set is used
+CONTROLS = {"rgx": {}, "rgxs": {"star": True}}
+# parts of the configuration of 21 November switched off or added, on the development set (run on 22 December 2026;
+# gbs-local on 23 December): reported, not candidates
+DEV_PARTS = {
+    "gbs-noextract": {"extract": False},
+    "gbs-noplastic": {"plastic": False},
+    "gbs-nogrow": {"grow": False},
+    "gbs-nopolish": {"polish": False},
+    "gbs-linear": {"plastic": False, "grow": False, "polish": False},
+    "gbs-trees": {"gbdt": True},
+    "gbs-nospike": {"mask": ["first spike time", "last spike time"]},
+    "gbs-nofill": {"mask": ["fill bound", "outside share"]},
+    "gbs-local": {"mask": LOCAL},
+    "gbs-w8": {"quant_bits": 8},
+}
+DEV_READOUT = ["ne1x", "ne2x"]
+SEEDED = ["ne1", "ne2"]                 # with the thesis method: the methods that get a second seed on the subset
+SEEDS_EXTRA = [2]
+SEEDS_ALL = [2, 3]                      # further seeds of the thesis method alone, on the whole test set (phase G)
+REFERENCES = ["fc", "tamaki"]           # phase K: two treewidth solvers of PACE 2017, no method of this study
+
+
+def toggles(p):
+    """The ablations of a configuration with parameters p: {name: parameters changed}. Each changes one part."""
+    mask = list(p.get("mask", []))
+    out = {
+        # every ordering is read at its end only, as the score reads it
+        "noextract": {"extract": False, "star": False},
+        # stars of parts in the readout
+        ("nostar" if p.get("star") else "star"): {"star": not p.get("star", False)},
+        # the restarts' arm
+        ("norest" if p.get("restart") else "rest"): {"restart": not p.get("restart", False)},
+        # no plasticity arm (no node perturbation of the thresholds)
+        "noplastic": {"plastic": False},
+        # no growth arm (no set-space moves on the head)
+        "nogrow": {"grow": False},
+        # no local-search polishing of the archive's elites
+        "nopolish": {"polish": False},
+        # weight perturbation and the readout alone: no plasticity, growth, polishing or restarts
+        "linear": {"plastic": False, "grow": False, "polish": False, "restart": False},
+        # with gradient-boosted trees in the potential
+        "trees": {"gbdt": True},
+        # no spike-timing inputs (time of the first and of the last spike received)
+        "nospike": {"mask": mask + ["first spike time", "last spike time"]},
+        # no fill inputs (fill bound, outside share)
+        "nofill": {"mask": mask + ["fill bound", "outside share"]},
+        # the inputs: strictly local ones, or all 22 with the structure-aware start if the configuration is strictly local
+        ("allinputs" if mask else "local"): {"mask": [], "start": "portfolio"} if mask else {"mask": LOCAL, "start": "network"},
+        # hardware precision: the shared synaptic weights rounded to 8 bits in every rollout; a constraint, not a part
+        "w8": {"quant_bits": 8},
+    }
+    return {f"{PROPOSED}-{k}": v for k, v in out.items()}
+
 
 # Labels say what runs. Of the competitors' methods only cuda-torso (jakeforsey's) was published as code;
 # the other two are re-runs built from what their authors described (PROTOCOL.md, section 3).
-NAME = "SpikeTorso"                     # the thesis method; its key in the code is "gbs"
+NAME = "SpikeTorso"                     # the thesis method; its class in the code is methods/gbsnn.py
+PART_LABEL = {
+    "noextract": "no torso extraction", "nostar": "single parts only", "star": "with stars", "norest": "no restarts",
+    "rest": "with restarts", "noplastic": "no plasticity", "nogrow": "no growth", "nopolish": "no polishing",
+    "linear": "weight perturbation only", "trees": "with boosted trees", "nospike": "no spike timing",
+    "nofill": "no fill inputs", "local": "strictly local inputs", "allinputs": "all inputs", "w8": "8-bit weights",
+    "star-rest": "with stars and restarts", "star-rest-local": "with stars and restarts, strictly local inputs",
+}
 LABEL = {
     "fcmaes": "CMA-ES stand-in (fcmaes recipe)", "hri": "Team HRI (re-implemented)",
     "cuda_torso": "cuda-torso (jakeforsey), GPU", "hc": "Hill Climbing",
     "ea1": "EA-1 MEMETIC-PERM", "ea2": "EA-2 TORSO-QD", "nsga2": "EA-3 NSGA-II",
-    "ne1": "NE-1 ANE", "ne2": "NE-2 AQD-NE", "gbs": NAME,
+    "ne1": "NE-1 ANE", "ne2": "NE-2 AQD-NE", "spk": NAME, "gbs": f"{NAME} (21 November)",
     "ne1x": "NE-1 + torso readout", "ne2x": "NE-2 + torso readout",
-    "gbs-noextract": f"{NAME}, no torso extraction", "gbs-noplastic": f"{NAME}, no plasticity",
-    "gbs-nogrow": f"{NAME}, no growth", "gbs-nopolish": f"{NAME}, no polishing",
-    "gbs-linear": f"{NAME}, weight perturbation only", "gbs-trees": f"{NAME}, with boosted trees",
-    "gbs-nospike": f"{NAME}, no spike timing", "gbs-nofill": f"{NAME}, no fill inputs",
-    "gbs-local": f"{NAME}, strictly local inputs", "gbs-rest": f"{NAME}, with restarts",
-    "gbs-w8": f"{NAME}, 8-bit weights",
+    "ne1xs": "NE-1 + torso readout with stars", "ne2xs": "NE-2 + torso readout with stars",
     "rgx": "Restarted greedy + torso readout (control)",
+    "rgxs": "Restarted greedy + torso readout with stars (control)",
+    "fc": "FlowCutter (PACE 2017)", "tamaki": "Tamaki et al. (PACE 2017)",
 }
-for _m in SEEDED:
-    for _s in SEEDS_EXTRA:
-        LABEL[f"{_m}@{_s}"] = f"{LABEL[_m]}, seed {_s}"
-for _s in SEEDS_ALL:
-    LABEL[f"gbs@{_s}"] = f"{NAME}, seed {_s}"
-# columns of the main table, in the sheet's order
-TABLE_METHODS = ["fcmaes", "hri", "cuda_torso", "hc", "ea1", "ea2", "nsga2", "ne1", "ne2", "gbs"]
+for _v in list(CANDIDATES) + list(DEV_PARTS):
+    if _v != "gbs":
+        LABEL[_v] = f"{LABEL['gbs']}, {PART_LABEL[_v[4:]]}"
 
 # ------------------------------------------------------------------- budgets
 # Campaign end (server local time). Every run is stopped cleanly at this time.
-END = os.environ.get("THESIS300_END", "2027-01-15T23:59:00")
+END = os.environ.get("THESIS300_END", "2027-02-28T23:59:00")
 
-LEVELS_H = [1, 2, 4, 8]                 # CPU-hours per run: the main table (phase B) and the seeds (phase D)
-SHORT_LEVELS_H = [1, 2]                 # phase A (development check) and phase G (seeds on all 300)
-SUBSET_LEVELS_H = [1, 2, 4]             # phases C and R (ablations and readout controls on the subset)
+LEVELS_H = [1, 2, 4, 8]                 # CPU-hours per run: every level of the main table and of the seeds
+MAIN_LEVELS_H = [1, 2, 4]               # the levels every test phase reaches before any run goes on to 8 h
+LAST_LEVELS_H = [8]                     # phases B8 and D8
+SHORT_LEVELS_H = [1, 2]                 # phase A (development) and phase G (seeds on all 300)
+SUBSET_LEVELS_H = [1, 2, 4]             # phases P, H, C and R
 GPU_LEVELS_H = [1, 2, 4]                # GPU-hours per test instance
-DEV_LONG_LEVELS_H = [12, 16, 20]        # phase E
+DEV_LONG_LEVELS_H = [12, 16, 20]        # phase E, after LEVELS_H
+REFERENCE_H = 1                         # phase K
+SELECT_LEVEL_H = 2                      # the level at which select300.py compares the candidates
 
 UNLOCK = "TEST_UNLOCKED"                # file in state/ that opens the test set
-
-PHASES = [
-    {"name": "A", "title": "development set: the thesis method, its ablations and the controls",
-     "keys": [(i, v) for i in DEV for v in [PROPOSED] + ABLATIONS + READOUT_CONTROLS + [LEARNING_CONTROL]],
-     "levels_h": SHORT_LEVELS_H, "locked": False},
-    {"name": "B", "title": "test set: every CPU method and the learning control on the 300 instances",
-     "keys": [(i, v) for i in TEST_ORDER for v in BASELINES_CPU + [LEARNING_CONTROL, PROPOSED]], "levels_h": LEVELS_H, "locked": True},
-    {"name": "P", "title": "PACE 2017 family: every CPU method and the learning control on the 33 instances",
-     "keys": [(i, v) for i in PACE for v in BASELINES_CPU + [LEARNING_CONTROL, PROPOSED]], "levels_h": SUBSET_LEVELS_H, "locked": True},
-    {"name": "H", "title": "hard PACE family: every CPU method and the learning control on the 58 instances",
-     "keys": [(i, v) for i in HARD for v in BASELINES_CPU + [LEARNING_CONTROL, PROPOSED]], "levels_h": SUBSET_LEVELS_H, "locked": True},
-    {"name": "C", "title": "test subset: ablations of the thesis method",
-     "keys": [(i, v) for i in SUBSET_ORDER for v in ABLATIONS], "levels_h": SUBSET_LEVELS_H, "locked": True},
-    {"name": "R", "title": "test subset: NE-1 and NE-2 with the torso readout",
-     "keys": [(i, v) for i in SUBSET_ORDER for v in READOUT_CONTROLS], "levels_h": SUBSET_LEVELS_H, "locked": True},
-    {"name": "D", "title": "test subset: seed 2 of the thesis method, NE-1 and NE-2",
-     "keys": [(i, f"{m}@2") for i in SUBSET_ORDER for m in SEEDED], "levels_h": LEVELS_H, "locked": True},
-    {"name": "G", "title": "test set: seeds 2 and 3 of the thesis method on all 300 instances",
-     "keys": [(i, f"gbs@{k}") for i in TEST_ORDER for k in SEEDS_ALL], "levels_h": SHORT_LEVELS_H, "locked": True},
-    {"name": "E", "title": "development set: the thesis method at the OLA campaign's longer levels",
-     "keys": [(i, PROPOSED) for i in DEV_SYNTH], "levels_h": LEVELS_H + DEV_LONG_LEVELS_H, "locked": False},
-]
-# long runs: one core each from the end of phase A (their first 8 h are phase A's) to END
-LONG_RUNS = [(i, PROPOSED) for i in OFFICIAL]
-# locked like phase B; a GPU round visits the 300 first, then the PACE family. The hard PACE family has no GPU
-# column: the GPU is already the campaign's longest chain. An instance listed in
-# state/gpu_skip (one name per line) is left out, for a run the GPU cannot hold.
-GPU_KEYS = [(i, GPU_METHOD) for i in TEST_ORDER + PACE]
+SELECTION = "selection.json"            # file in state/ with the configuration picked from phase A
 
 # ------------------------------------------------------------------- layout
 RESERVED_CORES = 1                # the supervisor, the aggregator, cuda-torso's host process
-HEARTBEAT_STALE_S = 15 * 60
+HEARTBEAT_STALE_S = 20 * 60       # a run (or a treewidth solver) that writes no heartbeat for this long is restarted
 AGGREGATE_EVERY_S = 15 * 60
-MAX_CRASHES_PER_HOUR = 6
+BACKUP_EVERY_S = 24 * 3600        # a copy of the small result files (backup300.sh)
+MIN_FREE_GB = 3.0                 # below this no new slice starts
+WARN_FREE_GB = 10.0               # below this STATUS.txt shows an alert
 
 PYTHON = os.environ.get("CAMPAIGN_PYTHON", sys.executable or "python3")
 _gpu_venv = os.path.join(CAMPAIGN, "venv-gpu", "bin", "python")
@@ -274,77 +285,152 @@ CUDA_TORSO_BACKEND = os.environ.get("CUDA_TORSO_BACKEND", "")
 # THESIS300_TEST=<dir> runs a miniature campaign in <dir> (tests/test_campaign300.sh):
 # a few instances, levels of seconds, the same code paths. Its "test set" is made of
 # development instances (data/): no test runs on the real test set, however short.
-if os.environ.get("THESIS300_TEST"):
+TEST_MODE = bool(os.environ.get("THESIS300_TEST"))
+GPU_ON = True
+if TEST_MODE:
+    def _env(name, default):
+        return [x for x in os.environ.get("THESIS300_TEST_" + name, default).split(",") if x]
     _T = os.environ["THESIS300_TEST"]
     RUNS, RESULTS, STATE = (os.path.join(_T, x) for x in ("runs", "results", "state"))
     GPU_STATE = STATE
-    _lv = [float(x) / 3600 for x in os.environ.get("THESIS300_TEST_LEVELS_S", "8,16").split(",")]
-    _dev = os.environ.get("THESIS300_TEST_DEV", "small-graph,synth-1").split(",")
-    _test = os.environ.get("THESIS300_TEST_TEST", "synth-2,synth-4").split(",")
-    _pace = [x for x in os.environ.get("THESIS300_TEST_PACE", "synth-3").split(",") if x]
-    _hard = [x for x in os.environ.get("THESIS300_TEST_HARD", "synth-8").split(",") if x]
-    TEST_DIR = DATA
-    PACE_DIR = DATA
-    PACE = _pace
-    HARD = _hard
-    N_OF = {_i: N_VERTICES[FAMILY[_i]] for _i in _pace + _hard}
+    REFERENCE = os.environ.get("THESIS300_TEST_REF", REFERENCE)
+    TEST_DIR = PACE_DIR = DATA
+    _lv = [float(x) / 3600 for x in _env("LEVELS_S", "8,16,24")]
+    LEVELS_H = _lv
+    MAIN_LEVELS_H, LAST_LEVELS_H = _lv[:-1], _lv[-1:]
+    SHORT_LEVELS_H = SUBSET_LEVELS_H = GPU_LEVELS_H = _lv[:1]
+    DEV_LONG_LEVELS_H = [_lv[-1] * 1.5]
+    REFERENCE_H = SELECT_LEVEL_H = _lv[0]
+    OFFICIAL = [i for i in OFFICIAL if i in _env("DEV", "small-graph,synth-1")]
+    DEV_SYNTH = [i for i in DEV_SYNTH if i in _env("DEV", "small-graph,synth-1")]
+    DEV = OFFICIAL + DEV_SYNTH
+    TEST = TEST_ORDER = _env("TEST", "synth-2,synth-4")
+    SUBSET = SUBSET_ORDER = TEST[:1]
+    PACE, HARD = _env("PACE", "synth-3"), _env("HARD", "synth-8")
+    N_OF = {_i: N_VERTICES[FAMILY[_i]] for _i in PACE + HARD}
+    PACE_TREEWIDTH = {_i: None for _i in PACE}
     _PACE_SET.clear()
     _TEST_SET.clear()
-    _TEST_SET.update(_test + _pace + _hard)
-    for _i in _pace:
-        FAMILY[_i] = "pace"
-    for _i in _hard:
-        FAMILY[_i] = "hard"
-    PACE_TREEWIDTH = {_i: None for _i in _pace}
-    _base = os.environ.get("THESIS300_TEST_BASELINES", "hc,ne1").split(",")
-    _abl = os.environ.get("THESIS300_TEST_ABLATIONS", "gbs-noextract").split(",")
-    _ctl = [x for x in os.environ.get("THESIS300_TEST_CONTROLS", "ne1x").split(",") if x]
-    LEVELS_H = _lv
-    SHORT_LEVELS_H = _lv[:1]
-    SUBSET_LEVELS_H = _lv[:1]
-    GPU_LEVELS_H = _lv[:1]
-    DEV_LONG_LEVELS_H = [_lv[-1] * 1.5]
-    TABLE_METHODS = [m for m in TABLE_METHODS if m in _base + [PROPOSED] + ([GPU_METHOD] if os.environ.get("THESIS300_TEST_GPU") else [])]
-    BASELINES_CPU = [m for m in BASELINES_CPU if m in _base]
-    ABLATIONS = _abl
-    READOUT_CONTROLS = _ctl
-    SEED_VARIANTS = ["gbs@2"]
-    SEEDS_ALL = [2, 3]
-    OFFICIAL = [i for i in OFFICIAL if i in _dev]
-    DEV_SYNTH = [i for i in DEV_SYNTH if i in _dev]
-    DEV = OFFICIAL + DEV_SYNTH
-    TEST = _test
-    TEST_ORDER = _test
-    SUBSET = _test[:1]
-    SUBSET_ORDER = SUBSET
+    _TEST_SET.update(TEST + PACE + HARD)
+    FAMILY.update({_i: "pace" for _i in PACE})
+    FAMILY.update({_i: "hard" for _i in HARD})
     INSTANCES = DEV + TEST + PACE + HARD
-    _title = {ph["name"]: ph["title"] for ph in PHASES}
-    PHASES = [
-        {"name": "A", "title": _title["A"],
-         "keys": [(i, v) for i in DEV for v in [PROPOSED] + ABLATIONS + READOUT_CONTROLS + [LEARNING_CONTROL]],
-         "levels_h": SHORT_LEVELS_H, "locked": False},
-        {"name": "B", "title": _title["B"], "keys": [(i, v) for i in TEST for v in BASELINES_CPU + [LEARNING_CONTROL, PROPOSED]],
-         "levels_h": LEVELS_H, "locked": True},
-        {"name": "P", "title": _title["P"], "keys": [(i, v) for i in PACE for v in BASELINES_CPU + [LEARNING_CONTROL, PROPOSED]],
-         "levels_h": SUBSET_LEVELS_H, "locked": True},
-        {"name": "H", "title": _title["H"], "keys": [(i, v) for i in HARD for v in BASELINES_CPU + [LEARNING_CONTROL, PROPOSED]],
-         "levels_h": SUBSET_LEVELS_H, "locked": True},
-        {"name": "C", "title": _title["C"], "keys": [(i, v) for i in SUBSET for v in ABLATIONS],
-         "levels_h": SUBSET_LEVELS_H, "locked": True},
-        {"name": "R", "title": _title["R"], "keys": [(i, v) for i in SUBSET for v in READOUT_CONTROLS],
-         "levels_h": SUBSET_LEVELS_H, "locked": True},
-        {"name": "D", "title": _title["D"], "keys": [(i, v) for i in SUBSET for v in SEED_VARIANTS],
-         "levels_h": LEVELS_H, "locked": True},
-        {"name": "G", "title": _title["G"], "keys": [(i, f"gbs@{k}") for i in TEST for k in SEEDS_ALL],
-         "levels_h": SHORT_LEVELS_H, "locked": True},
-        {"name": "E", "title": _title["E"], "keys": [(i, PROPOSED) for i in DEV_SYNTH],
-         "levels_h": LEVELS_H + DEV_LONG_LEVELS_H, "locked": False},
-    ]
-    LONG_RUNS = [(i, PROPOSED) for i in OFFICIAL]
-    GPU_KEYS = [(i, GPU_METHOD) for i in TEST + PACE] if os.environ.get("THESIS300_TEST_GPU") else []
+    BASELINES_CPU = [m for m in BASELINES_CPU if m in _env("BASELINES", "hc,ne1")]
+    SEEDED = [m for m in SEEDED if m in BASELINES_CPU]
+    CANDIDATES = {k: v for k, v in CANDIDATES.items() if k in _env("CANDIDATES", "gbs,gbs-star-rest")}
+    DEV_PARTS = {k: v for k, v in DEV_PARTS.items() if k in _env("PARTS", "gbs-noextract")}
+    DEV_READOUT = [k for k in DEV_READOUT if k in _env("READOUT", "ne1x")]
+    GPU_ON = bool(os.environ.get("THESIS300_TEST_GPU"))
     AGGREGATE_EVERY_S = 20
-    HEARTBEAT_STALE_S = 120
+    BACKUP_EVERY_S = 60
+    HEARTBEAT_STALE_S = int(os.environ.get("THESIS300_TEST_STALE_S", "120"))
     END = os.environ.get("THESIS300_END", "2099-01-01T00:00:00")
+
+# ------------------------------------------------------------- the selection
+# state/selection.json, written once by select300.py when phase A is complete: the frozen configuration
+# (selection["params"]) and the learning control of the test phases (selection["control"]). Until it exists
+# the configuration below is a placeholder and no phase that needs it runs.
+try:
+    with open(os.path.join(STATE, SELECTION)) as _f:
+        SELECTED = _json.load(_f)
+except (OSError, ValueError):
+    SELECTED = None
+SPK = dict(SELECTED["params"]) if SELECTED else dict(CANDIDATES.get("gbs-star-rest", {}))
+# on the development set the frozen configuration keeps its candidate's name: phase A's runs of it go on in phase E
+# and as the long runs (same parameters, same seed as spk)
+DEV_PROPOSED = SELECTED["candidate"] if SELECTED else list(CANDIDATES)[-1]
+LEARNING_CONTROL = SELECTED["control"] if SELECTED else "rgxs"
+READOUT_CONTROLS = [m + ("xs" if CONTROLS[LEARNING_CONTROL].get("star") else "x") for m in ("ne1", "ne2")
+                    if not TEST_MODE or m + "x" in DEV_READOUT]
+_TOGGLES = toggles(SPK)
+if TEST_MODE:
+    _TOGGLES = {k: v for k, v in _TOGGLES.items() if k in _env("ABLATIONS", "spk-noextract,spk-nostar")}
+ABLATIONS = list(_TOGGLES)
+# spk-w8 is not a part of the method but a hardware constraint (8-bit synapses)
+HARDWARE_VARIANTS = [f"{PROPOSED}-w8"]
+
+VARIANT = {m: {"method": m, "params": {}, "seed": 1} for m in BASELINES_CPU + ["ne1x", "ne2x"]}
+VARIANT.update({f"{m}xs": {"method": f"{m}x", "params": {"star": True}, "seed": 1} for m in ("ne1", "ne2")})
+VARIANT.update({k: {"method": "gbs", "params": dict(p), "seed": 1} for k, p in {**CANDIDATES, **DEV_PARTS}.items()})
+VARIANT.update({k: {"method": "rgx", "params": dict(p), "seed": 1} for k, p in CONTROLS.items()})
+VARIANT[PROPOSED] = {"method": "gbs", "params": dict(SPK), "seed": 1}
+VARIANT.update({k: {"method": "gbs", "params": {**SPK, **p}, "seed": 1} for k, p in _TOGGLES.items()})
+for _s in sorted(set(SEEDS_EXTRA + SEEDS_ALL)):
+    VARIANT[f"{PROPOSED}@{_s}"] = {"method": "gbs", "params": dict(SPK), "seed": _s}
+for _m in SEEDED:
+    for _s in SEEDS_EXTRA:
+        VARIANT[f"{_m}@{_s}"] = {"method": _m, "params": {}, "seed": _s}
+VARIANT[GPU_METHOD] = {"method": GPU_METHOD, "params": {}, "seed": 1, "gpu": True}
+VARIANT.update({k: {"method": k, "params": {}, "seed": 1, "ref": True} for k in REFERENCES})
+for _v in ABLATIONS:
+    LABEL[_v] = f"{NAME}, {PART_LABEL[_v[len(PROPOSED) + 1:]]}"
+for _v in VARIANT:
+    if "@" in _v:
+        LABEL[_v] = f"{LABEL[_v.split('@')[0]]}, seed {_v.split('@')[1]}"
+SEED_VARIANTS = [f"{m}@{s}" for m in [PROPOSED] + SEEDED for s in SEEDS_EXTRA]
+# columns of the main table, in the sheet's order
+TABLE_METHODS = [m for m in ["fcmaes", "hri", "cuda_torso", "hc", "ea1", "ea2", "nsga2", "ne1", "ne2", "spk"]
+                 if m in BASELINES_CPU or m == PROPOSED or (m == GPU_METHOD and GPU_ON)]
+
+# ------------------------------------------------------------------- phases
+# what a phase waits for: nothing, the selection (its configuration is then known) or the unlock (the test set)
+FREE, NEEDS_SELECTION, NEEDS_UNLOCK = "free", "selection", "unlock"
+_MAIN = BASELINES_CPU + [LEARNING_CONTROL, PROPOSED]
+PHASE_A = list(CANDIDATES) + list(CONTROLS) + list(DEV_PARTS) + DEV_READOUT
+
+
+def references_ready():
+    """The solvers of phase K that install_ref.sh has built."""
+    ok = []
+    if os.path.exists(os.path.join(REFERENCE, "flow_cutter_pace17")):
+        ok.append("fc")
+    if os.path.exists(os.path.join(REFERENCE, "tamaki", "tw", "heuristic", "MainDecomposer.class")):
+        ok.append("tamaki")
+    return ok
+
+
+PHASES = [
+    {"name": "A", "title": "development set: candidates, controls and parts",
+     "keys": [(i, v) for v in PHASE_A for i in DEV], "levels_h": SHORT_LEVELS_H, "needs": FREE},
+    {"name": "B", "title": "test set: every CPU method, the control and SpikeTorso on the 300 instances",
+     "keys": [(i, v) for i in TEST_ORDER for v in _MAIN], "levels_h": MAIN_LEVELS_H, "needs": NEEDS_UNLOCK},
+    {"name": "P", "title": "PACE 2017 family: the same on the 33 instances",
+     "keys": [(i, v) for i in PACE for v in _MAIN], "levels_h": SUBSET_LEVELS_H, "needs": NEEDS_UNLOCK},
+    {"name": "H", "title": "hard PACE family: the same on the 58 instances",
+     "keys": [(i, v) for i in HARD for v in _MAIN], "levels_h": SUBSET_LEVELS_H, "needs": NEEDS_UNLOCK},
+    {"name": "C", "title": "test subset: ablations of SpikeTorso",
+     "keys": [(i, v) for i in SUBSET_ORDER for v in ABLATIONS], "levels_h": SUBSET_LEVELS_H, "needs": NEEDS_UNLOCK},
+    {"name": "R", "title": "test subset: NE-1 and NE-2 with the torso readout",
+     "keys": [(i, v) for i in SUBSET_ORDER for v in READOUT_CONTROLS], "levels_h": SUBSET_LEVELS_H, "needs": NEEDS_UNLOCK},
+    {"name": "D", "title": "test subset: seed 2 of SpikeTorso, NE-1 and NE-2",
+     "keys": [(i, v) for i in SUBSET_ORDER for v in SEED_VARIANTS], "levels_h": MAIN_LEVELS_H, "needs": NEEDS_UNLOCK},
+    {"name": "G", "title": "test set: seeds 2 and 3 of SpikeTorso on all 300 instances",
+     "keys": [(i, f"{PROPOSED}@{k}") for i in TEST_ORDER for k in SEEDS_ALL], "levels_h": SHORT_LEVELS_H, "needs": NEEDS_UNLOCK},
+    {"name": "K", "title": "all test instances: two treewidth solvers of PACE 2017",
+     "keys": [(i, v) for i in TEST_ORDER + PACE + HARD for v in references_ready()], "levels_h": [REFERENCE_H],
+     "needs": NEEDS_UNLOCK},
+    {"name": "B8", "title": "test set: phase B's runs continued to 8 h",
+     "keys": [(i, v) for i in TEST_ORDER for v in _MAIN], "levels_h": LAST_LEVELS_H, "needs": NEEDS_UNLOCK},
+    {"name": "D8", "title": "test subset: phase D's runs continued to 8 h",
+     "keys": [(i, v) for i in SUBSET_ORDER for v in SEED_VARIANTS], "levels_h": LAST_LEVELS_H, "needs": NEEDS_UNLOCK},
+    {"name": "E", "title": "development set: SpikeTorso at the OLA campaign's levels",
+     "keys": [(i, DEV_PROPOSED) for i in DEV_SYNTH], "levels_h": LEVELS_H + DEV_LONG_LEVELS_H, "needs": NEEDS_SELECTION},
+]
+# long runs: one core each from the selection to END
+LONG_RUNS = [(i, DEV_PROPOSED) for i in OFFICIAL]
+# locked like phase B. The GPU finishes the 300 at every level before it turns to the PACE family. The hard PACE
+# family has no GPU column: the GPU is already the campaign's longest chain. An instance listed in
+# state/gpu_skip (one name per line) is left out, for a run the GPU cannot hold.
+GPU_PHASES = [{"keys": [(i, GPU_METHOD) for i in TEST_ORDER], "levels_h": GPU_LEVELS_H},
+              {"keys": [(i, GPU_METHOD) for i in PACE], "levels_h": GPU_LEVELS_H}] if GPU_ON else []
+GPU_KEYS = [k for ph in GPU_PHASES for k in ph["keys"]]
+# single jobs, one core each, resumable, run once: name, command, what they wait for
+JOBS = [
+    {"name": "zeroshot", "title": "phase Z: the frozen networks on every test instance", "needs": NEEDS_UNLOCK,
+     "cmd": [PYTHON, os.path.join(HERE, "zeroshot300.py"), "--all", "--out", os.path.join(RESULTS, "zeroshot")]},
+    {"name": "ceilings", "title": "certified ceilings of every test instance", "needs": NEEDS_UNLOCK,
+     "cmd": [PYTHON, os.path.join(HERE, "ceilings300.py"), "--all"]},
+]
 
 
 def run_dir(instance, variant):
@@ -366,9 +452,26 @@ def all_keys():
     return out
 
 
+_levels_cache = {}
+
+
+def levels_of(instance, variant):
+    """Every level (hours) at which a run of this variant on this instance stops, over all phases."""
+    if not _levels_cache:
+        for ph in PHASES + GPU_PHASES:
+            for k in ph["keys"]:
+                _levels_cache.setdefault(k, set()).update(ph["levels_h"])
+    return sorted(_levels_cache.get((instance, variant), ()))
+
+
 def budget_plan():
-    """CPU-hours each phase needs in full (for the README and the status page)."""
-    out = []
+    """(phase, runs, CPU-hours per run it adds, CPU-hours in all) for the README and the status page."""
+    out, have = [], {}
     for ph in PHASES:
-        out.append((ph["name"], len(ph["keys"]), max(ph["levels_h"]), len(ph["keys"]) * max(ph["levels_h"])))
+        tot = 0.0
+        for k in ph["keys"]:
+            top = max(ph["levels_h"])
+            tot += max(0.0, top - have.get(k, 0.0))
+            have[k] = max(top, have.get(k, 0.0))
+        out.append((ph["name"], len(ph["keys"]), max(ph["levels_h"]), tot))
     return out

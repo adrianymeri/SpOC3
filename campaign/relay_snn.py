@@ -106,10 +106,12 @@ class RelayDecoder:
         lt = np.zeros(n, dtype=np.float32)
         fb = (np.sqrt(dec.fill0.astype(np.float32)) * np.float32(0.01)).astype(np.float32)
         osh = (dec.fill0 != 0).astype(np.float32)
-        twin, clique = dec.twin, dec.clique
+        # a strictly local network loads no classes: every neuron is then its own twin class and in no clique
+        twin = np.arange(n, dtype=np.int32) if dec.twin is None else dec.twin
+        clique = np.full(n, -1, dtype=np.int32) if dec.clique is None else dec.clique
         cls_size = np.bincount(twin, minlength=n).astype(np.float64)
         cls_alive = cls_size.copy()
-        clq_alive = np.bincount(clique[clique >= 0], minlength=n).astype(np.float64) if clique is not None else None
+        clq_alive = np.bincount(clique[clique >= 0], minlength=n).astype(np.float64)
         X = np.zeros((n, dec.nf), dtype=np.float32)
         X[:, :ns] = dec.stat
         d0 = eng.deg0.astype(np.float32)

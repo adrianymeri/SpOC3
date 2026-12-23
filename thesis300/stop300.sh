@@ -10,12 +10,12 @@ mkdir -p "$DIR/state"
 [ -f "$DIR/state/env.sh" ] && . "$DIR/state/env.sh"
 echo "stop requested $(date '+%F %T')" > "$DIR/state/STOP"
 echo "stopping (runs checkpoint first, then up to 30 minutes of checks; this can take a while)..."
-for i in $(seq 1 2400); do
+for i in $(seq 1 6000); do
   if flock -n "$DIR/state/supervisor.lock" true 2>/dev/null; then break; fi
   sleep 1
 done
 if ! flock -n "$DIR/state/supervisor.lock" true 2>/dev/null; then
-  echo "supervisor still busy after 40 minutes; check thesis300/state/supervisor.log"; exit 1
+  echo "supervisor still busy after 100 minutes; check thesis300/state/supervisor.log"; exit 1
 fi
 cd "$REPO" && "${CAMPAIGN_PYTHON:-python3}" "$DIR/aggregate300.py" --esa-seconds 0 --print
 echo "stopped. Results: thesis300/results/ (make a copy with thesis300/snapshot300.sh)"

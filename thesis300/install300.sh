@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One-time setup of the thesis campaign on the server, from the repository root:
-#     thesis300/install300.sh            check, build, test, build the 300 test instances, GPU, cron
+#     thesis300/install300.sh            check, build, test, build the 391 test instances, GPU, treewidth solvers, cron
 #     thesis300/install300.sh --no-gpu   CPU methods only (campaign/gpu/setup.sh adds cuda-torso later)
-# Safe to run again; it does not touch existing runs. It does not start anything.
+# Safe to run again; it does not touch existing runs. It does not start anything. Stop a running campaign first.
 set -u
 DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(dirname "$DIR")"
@@ -20,7 +20,10 @@ cores=$(lscpu -p=CORE,SOCKET 2>/dev/null | grep -v '^#' | sort -u | wc -l)
 free_gb=$(df -BG --output=avail "$REPO" | tail -1 | tr -dc '0-9')
 echo "  logical CPUs $nproc_all, physical cores $cores, RAM $(free -g | awk '/Mem:/{print $2}') GB, free disk ${free_gb} GB"
 [ "$cores" -ge 16 ] || warn "fewer than 16 physical cores: the plan of thesis300/README.md assumes 32"
-[ "${free_gb:-0}" -ge 75 ] || warn "less than 75 GB free: the campaign writes about 55 GB (checkpoints and stored submissions of 5,800 runs)"
+[ "${free_gb:-0}" -ge 60 ] || warn "less than 60 GB free: the campaign writes about 45 GB in all (checkpoints and stored submissions of about 7,000 runs)"
+if [ -f "$DIR/state/supervisor.lock" ] && ! flock -n "$DIR/state/supervisor.lock" true 2>/dev/null; then
+  die "the thesis campaign is running: stop it first (thesis300/stop300.sh); nothing is lost"
+fi
 if pgrep -f "campaign/supervisor.py" >/dev/null 2>&1; then
   die "an OLA 2027 supervisor (campaign/supervisor.py) is still running on this machine: this campaign needs the same cores"
 fi
@@ -45,7 +48,10 @@ $PY "$CAMP/tests/test_gbs_decoder.py" > "$DIR/state/test_gbs_decoder.log" 2>&1 &
 $PY "$CAMP/tests/test_gbs_extract.py" > "$DIR/state/test_gbs_extract.log" 2>&1 && ok "torso extraction: tree, heads, extracted orderings, esa_eval; same seed, same run (thesis300/state/test_gbs_extract.log)" \
   || die "extraction test failed: see thesis300/state/test_gbs_extract.log"
 
-echo "== 4. the 300 test instances and the PACE 2017 family"
+$PY "$CAMP/tests/test_gbs_star.py" > "$DIR/state/test_gbs_star.log" 2>&1 && ok "stars of parts: equal to a plain version, exact, never better than the exact front (thesis300/state/test_gbs_star.log)" \
+  || die "star readout test failed: see thesis300/state/test_gbs_star.log"
+
+echo "== 4. the 300 test instances and the PACE 2017 families"
 JOBS=$(( cores > 8 ? 8 : (cores > 1 ? cores - 1 : 1) ))
 if $PY "$DIR/generate300.py" --check > "$DIR/state/generate300.log" 2>&1; then
   ok "data300/ is already there and matches the manifest"
@@ -74,7 +80,9 @@ for k, inst in enumerate(C.INSTANCES, 1):
 print("  [ok]   structure cached for", len(C.INSTANCES), "instances")
 PYEOF
 
-echo "== 6. smoke test: every variant for a few seconds on one development instance"
+echo "== 6. the analysis on invented scores; smoke test: every variant for a few seconds on one development instance"
+$PY "$DIR/tests/test_analysis.py" > "$DIR/state/test_analysis.log" 2>&1 && ok "the frozen analysis finds the known answers (thesis300/state/test_analysis.log)" \
+  || die "analysis test failed: see thesis300/state/test_analysis.log"
 bash "$DIR/tests/smoke300.sh" > "$DIR/state/smoke300.log" 2>&1 && ok "every variant starts, checkpoints and resumes (thesis300/state/smoke300.log)" \
   || die "smoke test failed: see thesis300/state/smoke300.log"
 
@@ -92,7 +100,14 @@ else
 fi
 echo "this clone runs the thesis campaign (thesis300/); the OLA 2027 campaign is not run here" > "$CAMP/state/STOP"
 
-echo "== 8. start at boot + keepalive"
+echo "== 8. two treewidth solvers of PACE 2017 (phase K)"
+if bash "$DIR/install_ref.sh" > "$DIR/state/install_ref.log" 2>&1 && [ "$(grep -c '\[ok\]' "$DIR/state/install_ref.log")" = 2 ]; then
+  ok "FlowCutter and Tamaki et al. built and tried (thesis300/state/install_ref.log)"
+else
+  warn "not both solvers are ready (thesis300/state/install_ref.log): phase K runs the ones that are; thesis300/install_ref.sh can be run again at any time, followed by thesis300/restart300.sh"
+fi
+
+echo "== 9. start at boot + keepalive"
 LINE1="@reboot $DIR/start300.sh >> $DIR/state/cron.log 2>&1"
 LINE2="*/5 * * * * $DIR/start300.sh >> $DIR/state/cron.log 2>&1"
 if command -v crontab >/dev/null && (crontab -l 2>/dev/null; true) >/dev/null; then
@@ -104,9 +119,25 @@ fi
 # until start300.sh --resume is run on purpose, the cron entries do nothing
 [ -f "$DIR/state/supervisor.log" ] || echo "installed $(date '+%F %T'); thesis300/start300.sh --resume starts the campaign" > "$DIR/state/STOP"
 
+echo "== 10. what the automatic unlock will check"
+[ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] && git rev-parse HEAD >/dev/null 2>&1 \
+  && ok "the working tree is exactly commit $(git rev-parse --short=12 HEAD); this commit is frozen when phase A is complete" \
+  || die "tracked files differ from the commit (git status): the test set could not be opened. Discard the changes or commit them first"
+[ -f "$DIR/state/env.sh" ] && . "$DIR/state/env.sh"
+[ -f "$DIR/state/HOLD" ] && warn "thesis300/state/HOLD exists: the test set will not be opened automatically"
+"$PY" - "$DIR" <<'PYEOF'
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import config300 as C
+end = time.mktime(time.strptime(C.END, "%Y-%m-%dT%H:%M:%S"))
+left = (end - time.time()) / 86400
+print(f"  [{'ok' if left >= 60 else 'warn'}]   the campaign ends on {C.END.replace('T', ' ')}, {left:.0f} days from now"
+      + ("" if left >= 60 else ": the plan needs about 57 days (THESIS300_END in thesis300/state/env.sh)"))
+PYEOF
+
 echo
 "$PY" "$DIR/supervisor300.py" --plan | sed 's/^/  /'
 echo
 echo "Ready. Start the campaign with:   thesis300/start300.sh --resume"
-echo "Daily:  thesis300/status300.sh   |   copy to the Mac: thesis300/snapshot300.sh   |   stop: thesis300/stop300.sh"
-echo "The test set stays locked until thesis300/unlock_test.sh is run (after phase A has been reviewed)."
+echo "Everything after that is automatic: phase A, the selection, the unlock, every phase, the daily copies."
+echo "Look in with thesis300/status300.sh   |   copy to the Mac: thesis300/snapshot300.sh   |   stop: thesis300/stop300.sh"

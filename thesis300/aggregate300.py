@@ -11,11 +11,12 @@ levels/L<h>h.json} and writes
                                 the run had when it stopped at that level
     results/table_test.csv      the sheet's layout for the test set: instance,
                                 level, one column per method of the main table
-    results/table_dev.csv       development set: the thesis method, its ablations and the readout controls by level
+    results/table_dev.csv       development set: every variant of phase A, and the frozen configuration, by level
     results/table_ablation.csv  test subset: the thesis method and its ablations by level
     results/table_readout.csv   test subset: the thesis method, NE-1 and NE-2 without and with the readout
-    results/table_seeds.csv     test subset: seeds 1..3 of the thesis method, NE-1 and NE-2
-    results/table_seeds_all.csv test set: seeds 1..5 of the thesis method
+    results/table_seeds.csv     test subset: seeds 1 and 2 of the thesis method, NE-1 and NE-2
+    results/table_seeds_all.csv test set: seeds 1, 2 and 3 of the thesis method
+    results/table_reference.csv every test instance: the two PACE 2017 treewidth solvers of phase K
     results/table_pace.csv      PACE 2017 family: every method by level, with the exact treewidth
     results/pace_endpoint.csv   PACE 2017 family: every method's endpoint width against the exact treewidth
     results/table_hard.csv      hard PACE family: every CPU method by level
@@ -30,6 +31,9 @@ levels/L<h>h.json} and writes
     results/table_anytime.csv   every method's score after 1, 10 and 30 minutes of its budget
     results/official.csv        the thesis method on the ESA instances: score over CPU time
     results/STATUS.txt          the terminal view (thesis300/status300.sh)
+
+"The thesis method" is the frozen configuration (variant spk, state/selection.json) in every table of the test set.
+A run that was given up (state/gave_up.json) keeps its last submission at the levels it did not reach.
 
 A level's score. When a run stops at a level the supervisor stores the
 submission it has then as levels/L<h>h.json (archive_level below). The table's
@@ -63,7 +67,7 @@ import config300 as C  # noqa: E402
 VERIFY = os.path.join(C.RESULTS, "verify")
 ESA_SECONDS = 300          # esa_eval time per pass (a submission takes 0.1 to 10 s)
 ESA_SECONDS_FINAL = 1800   # ... of the closing pass; --verify-all has no limit
-EPS = 5.0
+EPS = 5.0 if not C.TEST_MODE else 0.5       # seconds of budget counted as "level reached"
 NO_VALID = "no valid yet"
 
 
@@ -149,33 +153,21 @@ def level_name(h):
     return f"L{h:g}h.json"
 
 
-def levels_of(variant, inst):
-    """Every level (hours) at which a run of this variant on this instance can stop."""
-    if C.VARIANT[variant].get("gpu"):
-        return list(C.GPU_LEVELS_H)
-    out = set()
-    for ph in C.PHASES:
-        if (inst, variant) in ph["_keyset"]:
-            out.update(ph["levels_h"])
-    return sorted(out)
-
-
-for _ph in C.PHASES:
-    _ph["_keyset"] = set(_ph["keys"])
-
-
 def archive_level(key):
     """Store the submission of a run that has just stopped at a level as levels/L<h>h.json.
 
     Called by the supervisor when a slice ends and again before the next slice starts (so a
-    supervisor that died in between loses nothing). Returns the level (hours) archived, or None."""
+    supervisor that died in between loses nothing), never while the run is active. The run need not
+    have ended its slice cleanly: a power cut right after a checkpoint within the last seconds of a
+    level leaves a run that counts as having reached it (EPS), and that checkpoint's submission is the
+    level's. Returns the level (hours) archived, or None."""
     inst, variant = key
     rd = C.run_dir(inst, variant)
     st = read_json(os.path.join(rd, "status.json"))
-    if not st or st.get("state") != "slice-done":
+    if not st:
         return None
     b = float(st.get("budget_s", 0.0))
-    reached = [h for h in levels_of(variant, inst) if h * 3600.0 - EPS <= b]
+    reached = [h for h in C.levels_of(inst, variant) if h * 3600.0 - EPS <= b]
     if not reached:
         return None
     h = max(reached)                         # the level the run has just stopped at
@@ -183,7 +175,7 @@ def archive_level(key):
     if b > L + level_tol(L):
         return None                          # stopped well past a level (a long run): not a level's submission
     dst = os.path.join(rd, "levels", level_name(h))
-    if os.path.exists(dst):
+    if os.path.exists(dst) and os.path.getsize(dst) > 0:
         return None
     src = os.path.join(rd, "best.json")
     best = read_json(src)
@@ -191,7 +183,10 @@ def archive_level(key):
         return None                          # best.json and status.json disagree: leave it to the fallback
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     tmp = dst + ".tmp"
-    shutil.copyfile(src, tmp)
+    with open(src, "rb") as f, open(tmp, "wb") as g:
+        shutil.copyfileobj(f, g)
+        g.flush()
+        os.fsync(g.fileno())                 # on the disk before it gets its name: a power cut leaves no empty file
     os.replace(tmp, dst)
     return h
 
@@ -292,15 +287,56 @@ def board():
     return out
 
 
+def stored_score(inst, variant, h, path):
+    """The score written in a stored submission; from the record of its check when the file has not changed since
+    (the submissions are large, the records are not)."""
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        return None
+    v = read_json(os.path.join(VERIFY, f"{inst}__{variant}__L{h:g}h.json"))
+    if v and v.get("mtime") == mt and v.get("claimed") is not None:
+        return v["claimed"]
+    stored = read_json(path)
+    return None if stored is None else stored.get("score")
+
+
+def references(esa_until):
+    """Phase K: [(instance, solver, result, checks of its two submissions)]."""
+    out = []
+    folder = os.path.join(C.RESULTS, "reference")
+    for ph in C.PHASES:
+        if ph["name"] != "K":
+            continue
+        for inst, variant in ph["keys"]:
+            res = read_json(os.path.join(folder, f"{inst}.{variant}.json"))
+            if res is None:
+                continue
+            chk = {}
+            for tag, key in (("end", "score_end"), ("readout", "score_readout")):
+                v = verify_file(inst, variant, tag, os.path.join(C.run_dir(inst, variant), tag + ".json"), esa_until) or {}
+                chk[tag] = bool(v.get("engine_ok")) and v.get("claimed") == res.get(key)
+                if v.get("esa_ok") is False:
+                    chk[tag] = False
+            out.append((inst, variant, res, chk))
+    return out
+
+
 def collect(esa_seconds=ESA_SECONDS):
     now = time.time()
     esa_until = float("inf") if esa_seconds is None else now + esa_seconds
+    gave_up = read_json(os.path.join(C.STATE, "gave_up.json"), {}) or {}
     runs = []
     for inst, variant in C.all_keys():
+        if C.VARIANT[variant].get("ref"):
+            continue                                        # phase K has its own table (reference)
         rd = C.run_dir(inst, variant)
         st = read_json(os.path.join(rd, "status.json"))
+        dead = f"{inst}/{variant}" in gave_up
         if st is None:
-            continue
+            if not dead:
+                continue
+            st = {"state": "given up", "score": 0}          # it never got as far as a first checkpoint
         gpu = bool(C.VARIANT[variant].get("gpu"))
         rows = read_anytime(os.path.join(rd, "anytime.csv"))
         ends = [] if gpu else slice_ends(os.path.join(rd, "log.txt"))
@@ -317,17 +353,22 @@ def collect(esa_seconds=ESA_SECONDS):
              "budget_s": float(st.get("budget_s", 0.0)), "evaluations": st.get("evaluations"),
              "endpoint": (st.get("front") or [[None]])[-1][0], "last_improvement_utc": last_imp,
              "heartbeat_age_min": round((now - os.path.getmtime(hb)) / 60, 1) if os.path.exists(hb) else None,
-             "rows": rows, "ends": ends, "extra": st.get("extra") or {}, "levels": {}}
+             "rows": rows, "ends": ends, "extra": st.get("extra") or {}, "levels": {}, "given_up": dead}
         # levels reached
-        for h in levels_of(variant, inst):
+        for h in C.levels_of(inst, variant):
             L = h * 3600.0
-            if r["budget_s"] < L - EPS:
-                continue
             lf = os.path.join(rd, "levels", level_name(h))
-            stored = read_json(lf) if os.path.exists(lf) else None
-            if stored is not None:
-                sc = stored.get("score")
-                r["levels"][h] = {"score": (NO_VALID if sc == 0 else sc), "stored": True, "path": lf}
+            if r["budget_s"] < L - EPS:
+                if not dead:
+                    continue
+                lf = os.path.join(rd, "best.json")           # given up before this level: its last submission stands
+                if not os.path.exists(lf):
+                    r["levels"][h] = {"score": NO_VALID, "stored": True, "path": None, "given_up": True}
+                    continue
+            sc = stored_score(inst, variant, h, lf)
+            if sc is not None:
+                r["levels"][h] = {"score": (NO_VALID if sc == 0 else sc), "stored": True, "path": lf,
+                                  "given_up": r["budget_s"] < L - EPS}
             else:
                 sc = logged_score_at(rows, ends, L, gpu)
                 if sc is not None:
@@ -337,7 +378,7 @@ def collect(esa_seconds=ESA_SECONDS):
     todo = []
     for r in runs:
         for h, lv in r["levels"].items():
-            if lv["stored"]:
+            if lv["stored"] and lv["path"]:
                 todo.append((os.path.getmtime(lv["path"]), r, f"L{h:g}h", lv["path"], lv))
     todo.sort(key=lambda x: x[0])
     for _, r, tag, path, lv in todo:
@@ -442,6 +483,9 @@ def build(esa_seconds=ESA_SECONDS):
     os.makedirs(C.RESULTS, exist_ok=True)
     runs = collect(esa_seconds)
     by = {(r["instance"], r["variant"]): r for r in runs}
+    for i in C.DEV:                                 # on the development set the frozen configuration has its candidate's name
+        if (i, C.DEV_PROPOSED) in by and C.SELECTED:
+            by[(i, C.PROPOSED)] = by[(i, C.DEV_PROPOSED)]
     sup = read_json(os.path.join(C.STATE, "supervisor_status.json"), {})
     B = board()
 
@@ -463,7 +507,8 @@ def build(esa_seconds=ESA_SECONDS):
         for h in sorted(r["levels"]):
             lv = r["levels"][h]
             rows.append([r["instance"], r["set"], r["family"], r["variant"], h, lv["score"],
-                         "stored" if lv["stored"] else "logged", lv.get("engine_ok"), lv.get("esa_ok")])
+                         ("given up, last submission" if lv.get("given_up") else "stored") if lv["stored"] else "logged",
+                         lv.get("engine_ok"), lv.get("esa_ok")])
     write_csv(os.path.join(C.RESULTS, "levels.csv"),
               ["instance", "set", "family", "variant", "level_h", "score", "source", "engine_check", "esa_eval_check"],
               rows)
@@ -495,12 +540,10 @@ def build(esa_seconds=ESA_SECONDS):
                     out.append([k, inst, C.FAMILY[inst], h] + vals)
         write_csv(os.path.join(C.RESULTS, name), ["#", "instance", "family", "level_h"] + [C.LABEL[v] for v in variants], out)
 
-    abl = [C.PROPOSED] + C.ABLATIONS
-    simple_table("table_dev.csv", C.DEV, abl + C.READOUT_CONTROLS + [C.LEARNING_CONTROL],
-                 sorted(set(C.LEVELS_H + C.DEV_LONG_LEVELS_H)))
-    simple_table("table_ablation.csv", C.SUBSET, abl, C.LEVELS_H)
+    simple_table("table_dev.csv", C.DEV, C.PHASE_A, sorted(set(C.LEVELS_H + C.DEV_LONG_LEVELS_H)))
+    simple_table("table_ablation.csv", C.SUBSET, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
     # the readout control: the two strongest earlier methods without and with the thesis method's readout
-    ctl = [C.PROPOSED] + [v for x in C.READOUT_CONTROLS for v in (x[:-1], x) if v in C.VARIANT]
+    ctl = [C.PROPOSED] + [v for x in C.READOUT_CONTROLS for v in (x.split("x")[0], x) if v in C.VARIANT]
     simple_table("table_readout.csv", C.SUBSET, ctl, C.LEVELS_H)
     # the PACE family: every method, and the endpoint (the width of the point with t = 0) against the exact treewidth
     pace_levels = sorted(set(h for ph in C.PHASES if ph["name"] == "P" for h in ph["levels_h"]))
@@ -678,12 +721,11 @@ def build(esa_seconds=ESA_SECONDS):
                "CPU-hours so far"], rows)
 
     # every seed of the thesis method on the whole test set
-    allseeds = [C.PROPOSED] + [f"{C.PROPOSED}@{k}" for k in C.SEEDS_ALL if f"{C.PROPOSED}@{k}" in C.VARIANT]
+    allseeds = [C.PROPOSED] + [f"{C.PROPOSED}@{k}" for k in C.SEEDS_ALL]
     simple_table("table_seeds_all.csv", C.TEST, allseeds, C.LEVELS_H)
     seeds = []
-    for m in C.SEEDED:
+    for m in [C.PROPOSED] + C.SEEDED:
         seeds += [m] + [v for v in C.SEED_VARIANTS if v.split("@")[0] == m]
-    seeds = [v for v in seeds if v in C.VARIANT]
     simple_table("table_seeds.csv", C.SUBSET, seeds, C.LEVELS_H)
 
     # official.csv: the thesis method on the ESA instances over CPU time
@@ -705,10 +747,23 @@ def build(esa_seconds=ESA_SECONDS):
     write_csv(os.path.join(C.RESULTS, "official.csv"),
               ["instance", "variant", "cpu_h", "score", "esa_virtual_rank", "esa_top_score", "esa_top_team"], rows)
 
-    status_txt(runs, by, sup, B)
+    # table_reference.csv: phase K, the treewidth solvers, beside the thesis method and the best other method at 1 h
+    refs = references(time.time() + (1e9 if esa_seconds is None else esa_seconds))
+    rows = []
+    for inst, variant, res, chk in refs:
+        bo, bm, _ = best_other(by, inst, C.REFERENCE_H, others)
+        rows.append([inst, C.FAMILY[inst], C.LABEL[variant], res["td_width"], res["endpoint"], res["score_end"], res["score_readout"],
+                     res["cpu_s"], chk["end"], chk["readout"], cell(by, inst, C.PROPOSED, C.REFERENCE_H), "" if bo is None else bo,
+                     C.LABEL.get(bm, bm)])
+    write_csv(os.path.join(C.RESULTS, "table_reference.csv"),
+              ["instance", "family", "solver", "width of its decomposition", "endpoint width of its ordering",
+               "score read at the end", "score read by the torso readout", "CPU-seconds", "end submission checked",
+               "readout submission checked", f"{C.NAME} at {C.REFERENCE_H:g} h", f"best other method at {C.REFERENCE_H:g} h", "by"], rows)
+
+    status_txt(runs, by, sup, B, refs)
 
 
-def status_txt(runs, by, sup, B):
+def status_txt(runs, by, sup, B, refs):
     end = time.mktime(time.strptime(C.END, "%Y-%m-%dT%H:%M:%S"))
     out = [f"Thesis campaign (300 test instances) -- {time.strftime('%Y-%m-%d %H:%M')} (server time), "
            f"end {C.END.replace('T', ' ')} ({(end - time.time()) / 86400:.1f} days left)"]
@@ -723,21 +778,31 @@ def status_txt(runs, by, sup, B):
         out.append(f"test set: UNLOCKED on {unlock.get('when')} at commit {str(unlock.get('commit'))[:12]}"
                    + (" (working tree had uncommitted changes)" if unlock.get("dirty") else ""))
     else:
-        out.append("test set: LOCKED (phases B, P, H, C, R, D, G and the GPU wait for thesis300/unlock_test.sh)")
+        out.append("test set: LOCKED (every phase but A and E, and the GPU, waits for the selection and the unlock, which "
+                   "follow phase A automatically)")
     if (sup or {}).get("test_paused"):
         out.append(f"TEST SET PAUSED: {sup['test_paused']} (no new test-set run starts until the code is the frozen commit)")
+    out.append("configuration: " + (f"{C.SELECTED['decision']}, chosen {C.SELECTED['when']} by the rule of PROTOCOL.md, section 8"
+                                    if C.SELECTED else "chosen by select300.py when phase A is complete"))
     out.append("")
     out.append("PHASES: runs that have reached each level")
+    refdone = {(i, v) for i, v, _, _ in refs}
     for ph in C.PHASES:
         lv = ph["levels_h"]
-        cnt = [sum(1 for k in ph["keys"] if k in by and h in by[k]["levels"]) for h in lv]
-        done = "   complete" if cnt[-1] == len(ph["keys"]) else ""
-        out.append(f"  {ph['name']}  {len(ph['keys']):>5} runs   " + "  ".join(f"{h:g} h: {c}" for h, c in zip(lv, cnt))
+        if ph["name"] == "K":
+            cnt = [sum(1 for k in ph["keys"] if k in refdone)]
+        else:
+            cnt = [sum(1 for k in ph["keys"] if k in by and h in by[k]["levels"]) for h in lv]
+        done = ("   nothing to run: thesis300/install_ref.sh has not built the solvers" if not ph["keys"]
+                else "   complete" if cnt[-1] == len(ph["keys"]) else "")
+        out.append(f"  {ph['name']:<2} {len(ph['keys']):>5} runs   " + "  ".join(f"{h:g} h: {c}" for h, c in zip(lv, cnt))
                    + done + f"   ({ph['title']})")
     if C.GPU_KEYS:
         cnt = [sum(1 for k in C.GPU_KEYS if k in by and h in by[k]["levels"]) for h in C.GPU_LEVELS_H]
         out.append(f"  GPU {len(C.GPU_KEYS):>4} runs   " + "  ".join(f"{h:g} h: {c}" for h, c in zip(C.GPU_LEVELS_H, cnt))
                    + "   (cuda-torso on the test set)")
+    if (sup or {}).get("jobs"):
+        out.append("  jobs: " + ", ".join(f"{n} {st}" for n, st in sup["jobs"].items()))
     out.append("")
 
     def block(title, insts, variants, levels, by_family=False):
@@ -756,9 +821,10 @@ def status_txt(runs, by, sup, B):
             note = ""
         counted, wins, ranks = rank_stats(by, insts, vs, L)
         out.append(f"{title}, at {L:g} h per run, {counted} instances{note}: wins / mean rank")
+        wide = max(len(C.LABEL[v]) for v in vs)
         for v in vs:
             rk = ranks[v]
-            line = f"  {C.LABEL[v]:<24} wins {wins[v]:>3}   mean rank {sum(rk) / len(rk):.2f}" if rk else f"  {C.LABEL[v]:<24} -"
+            line = f"  {C.LABEL[v]:<{wide}} wins {wins[v]:>3}   mean rank {sum(rk) / len(rk):.2f}" if rk else f"  {C.LABEL[v]:<{wide}} -"
             if by_family and v == C.PROPOSED:
                 parts = []
                 for fam in C.FAMILIES:
@@ -769,14 +835,16 @@ def status_txt(runs, by, sup, B):
             out.append(line)
         out.append("")
 
-    ctl = [C.PROPOSED] + [v for x in C.READOUT_CONTROLS for v in (x[:-1], x) if v in C.VARIANT]
-    block("DEVELOPMENT SET, the thesis method and its ablations", C.DEV, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
-    block("DEVELOPMENT SET, the readout control", C.DEV, [C.PROPOSED] + C.READOUT_CONTROLS, C.LEVELS_H)
+    ctl = [C.PROPOSED] + [v for x in C.READOUT_CONTROLS for v in (x.split("x")[0], x) if v in C.VARIANT]
+    block("DEVELOPMENT SET, the candidate configurations and the learning controls", C.DEV,
+          list(C.CANDIDATES) + list(C.CONTROLS), C.SHORT_LEVELS_H)
+    block("DEVELOPMENT SET, the parts of the configuration of 21 November", C.DEV, ["gbs"] + list(C.DEV_PARTS) + C.DEV_READOUT,
+          C.SHORT_LEVELS_H)
     block("TEST SET, all methods", C.TEST, C.TABLE_METHODS, C.LEVELS_H, by_family=True)
     # the start anchor: does the thesis method's start alone (classical orderings with the readout, before
     # any learning) already beat the best of the other CPU methods? At the highest level complete for them.
     oth = [m for m in C.TABLE_METHODS if m != C.PROPOSED and not C.VARIANT[m].get("gpu")]
-    L = complete_level(by, [(i, v) for i in C.TEST for v in oth + [C.PROPOSED]], C.LEVELS_H)
+    L = None if not C.SELECTED else complete_level(by, [(i, v) for i in C.TEST for v in oth + [C.PROPOSED]], C.LEVELS_H)
     if L is not None:
         parts, tot, cnt = [], 0, 0
         for fam in C.FAMILIES:
@@ -819,7 +887,7 @@ def status_txt(runs, by, sup, B):
     for title, insts, fams_, levels in (("DEVELOPMENT SET", C.DEV, C.FAMILIES, C.LEVELS_H), ("TEST SET", C.TEST, C.FAMILIES, C.LEVELS_H),
                                         ("PACE 2017 FAMILY", C.PACE, None, C.SUBSET_LEVELS_H),
                                         ("HARD PACE FAMILY", C.HARD, None, C.SUBSET_LEVELS_H)):
-        L = complete_level(by, [(i, v) for i in insts for v in (C.PROPOSED, C.LEARNING_CONTROL)], levels)
+        L = None if not C.SELECTED else complete_level(by, [(i, v) for i in insts for v in (C.PROPOSED, C.LEARNING_CONTROL)], levels)
         if L is None:
             continue
         parts, tot, cnt, beats, cnt2 = [], 0, 0, 0, 0
@@ -852,7 +920,7 @@ def status_txt(runs, by, sup, B):
     block("TEST SUBSET, the thesis method and its ablations", C.SUBSET, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
     block("TEST SUBSET, the readout control", C.SUBSET, ctl, C.LEVELS_H)
 
-    out.append(f"ESA INSTANCES, long runs of {C.NAME}: score, CPU-hours, virtual rank; the board's top entry")
+    out.append(f"ESA INSTANCES, long runs ({C.LABEL[C.DEV_PROPOSED]}): score, CPU-hours, virtual rank; the board's top entry")
     for inst, variant in C.LONG_RUNS:
         r = by.get((inst, variant))
         top = B.get(inst, [(None, "")])[0]
@@ -890,7 +958,13 @@ def status_txt(runs, by, sup, B):
             if key in (sup or {}).get("running", {}):
                 alerts.append(f"no heartbeat for {r['heartbeat_age_min']:.0f} min: {key}")
     for p in (sup or {}).get("parked", []):
-        alerts.append(f"parked after repeated crashes: {p}")
+        alerts.append(f"parked after repeated failures, tried again later: {p}")
+    for p, g in ((sup or {}).get("gave_up") or {}).items():
+        alerts.append(f"given up at {g['budget_s'] / 3600:.2f} h after {g['failures']} failures ({g['why']}): {p}; its last submission stands")
+    for inst, variant, res, chk in refs:
+        if not (chk["end"] and chk["readout"]):
+            alerts.append(f"reference solver's submission not confirmed: {inst}/{variant}")
+    alerts = list((sup or {}).get("alerts", [])) + alerts
     out.append(f"checks: {n_lv} level scores, {n_stored} with a stored submission; engine confirmed {n_eng}, "
                f"esa_eval confirmed {n_esa} so far")
     out.append("ALERTS: " + ("none" if not alerts else f"{len(alerts)}"))

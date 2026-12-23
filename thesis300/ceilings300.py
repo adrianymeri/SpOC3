@@ -32,12 +32,16 @@ def main():
     ap.add_argument("--out", default=os.path.join(C.RESULTS))
     a = ap.parse_args()
     names = (list(C.TEST_ORDER) + list(C.PACE) + list(C.HARD)) if a.all else a.instances
-    unlocked = os.path.exists(os.path.join(HERE, "state", "TEST_UNLOCKED"))
+    unlocked = os.path.exists(os.path.join(C.STATE, C.UNLOCK))
     if not unlocked and any(n in C._TEST_SET for n in names):
         raise SystemExit("the test set is locked (thesis300/unlock_test.sh): ceilings of test instances come after the unlock")
     os.makedirs(os.path.join(a.out, "ceilings_cert"), exist_ok=True)
     path = os.path.join(a.out, "ceilings.json")
-    done = json.load(open(path)) if os.path.exists(path) else {}
+    try:
+        with open(path) as f:
+            done = json.load(f)                         # resumable: a stored ceiling is final
+    except (OSError, ValueError):
+        done = {}
     for name in names:
         if name in done:
             continue
@@ -54,6 +58,8 @@ def main():
             json.dump(cert, f)
         with open(path + ".tmp", "w") as f:
             json.dump(done, f)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(path + ".tmp", path)
         print(f"{name:<12} n={g.n:5d} L={L:4d} ceiling {-int(c):>13,}  ({done[name]['cpu_s']} CPU-s)", flush=True)
 

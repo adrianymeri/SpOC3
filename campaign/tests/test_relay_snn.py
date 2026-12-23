@@ -49,7 +49,7 @@ def main():
     # 1. random small graphs, every wave simulated spike by spike
     tmp = tempfile.mkdtemp()
     t0 = time.time()
-    nrand = 0
+    nrand = nlocal = 0
     for k in range(40):
         n = int(g.integers(8, 40))
         edges = random_graph(g, n, float(g.uniform(0.08, 0.5)))
@@ -69,7 +69,16 @@ def main():
             ok, _ = check(eng, dec, rd, pol, int(g.integers(0, n)), bias, True, f"random graph {k}")
             bad += not ok
             nrand += 1
-    print(f"  random graphs: {nrand} rollouts, literal waves checked ({time.time() - t0:.0f}s)", flush=True)
+        # strictly local networks: no static input, no twin class, no clique is loaded
+        dec = ge.Decoder(eng, np.zeros((eng.n, 1), dtype=np.float32))
+        rd = RelayDecoder(eng, dec)
+        for trial in range(2):
+            pol = random_policy(g, 1)
+            bias = g.normal(0, 0.05, eng.n).astype(np.float32) if trial % 2 else None
+            ok, _ = check(eng, dec, rd, pol, int(g.integers(0, n)), bias, True, f"random graph {k}, strictly local")
+            bad += not ok
+            nlocal += 1
+    print(f"  random graphs: {nrand} rollouts, and {nlocal} of strictly local networks, literal waves checked ({time.time() - t0:.0f}s)", flush=True)
     # 2. development instances
     for inst in insts:
         t0 = time.time()
@@ -84,7 +93,10 @@ def main():
             bias = g.normal(0, 0.05, eng.n).astype(np.float32) if trial % 2 else None
             ok, C = check(eng, dec, rd, pol, int(g.integers(0, 320)), bias, literal and trial == 0, inst)
             bad += not ok
-        print(f"  {inst}: n={eng.n} m={eng.m} {trials} random networks ok{' (literal waves in trial 0)' if literal else ''}"
+        dec = ge.Decoder(eng, np.zeros((eng.n, 1), dtype=np.float32))
+        ok, C = check(eng, dec, RelayDecoder(eng, dec), random_policy(g, 1), int(g.integers(0, 320)), None, False, inst + ", strictly local")
+        bad += not ok
+        print(f"  {inst}: n={eng.n} m={eng.m} {trials} random networks and a strictly local one ok{' (literal waves in trial 0)' if literal else ''}"
               f" ({time.time() - t0:.0f}s)", flush=True)
     print(f"\n{bad} failures")
     sys.exit(1 if bad else 0)

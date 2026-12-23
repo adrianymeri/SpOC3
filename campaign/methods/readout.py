@@ -15,6 +15,9 @@ operators) is untouched and still sees an ordering only at its end.
 Only orderings banked from Python pass through here; the engine's local searches bank inside the
 library. NE-1 and NE-2 bank every rollout from Python.
 
+With star=True (ne1xs, ne2xs) the readout also reads stars of parts, at the widths of the archive's best 20
+points and four random ones per ordering, as the thesis method does.
+
 The third control has no method behind the readout at all:
 
     rgx    restarted greedy rules with the readout: min-fill and min-degree, randomised, one rollout
@@ -42,6 +45,7 @@ class Readout:
     """Mixin: place before the method class. Adds the readout to bank() and bank_deg()."""
 
     readout_max = 4                       # orderings written out per banked ordering, as in the thesis method
+    extra_params = ("star",)              # read stars of parts too
 
     def _reader(self):
         r = getattr(self, "_readout_dec", None)
@@ -52,7 +56,14 @@ class Readout:
 
     def _read(self, perm, deg):
         dec = self._reader()
-        cands, _ = dec.torsos(perm, deg, dec.arch_best(self.ctx.arch), self.readout_max)
+        ws = None
+        if self.p.get("star"):
+            # stars of parts at the archive's widths and four more. The four come from the ordering itself (the last
+            # vertices eliminated, modulo the largest width): as good as random, and the method's generator is untouched
+            ws = [int(x) for x in self.ctx.arch.selected()[0]]
+            top = ws[-1] if ws else te.MAX_TW
+            ws = np.unique(np.asarray(ws + [int(v) % (top + 1) for v in np.asarray(perm)[-4:]], dtype=np.int32))
+        cands, _ = dec.torsos(perm, deg, dec.arch_best(self.ctx.arch), self.readout_max, ws)
         for q, w, t in cands:
             self.ctx.arch.eval_add(self.eng, q)
             self.ctx.evals += 1
@@ -94,7 +105,7 @@ class RestartedGreedy(Method):
     """
 
     name = "rgx"
-    defaults = {"extract_max": 4, "min_share": 0.05, "credit_window": 4000.0,
+    defaults = {"extract_max": 4, "star": False, "star_extra": 4, "min_share": 0.05, "credit_window": 4000.0,
                 "arms": [["fill", 1e-4], ["fill", 0.01], ["fill", 0.03], ["fill", 0.1],
                          ["degree", 1e-4], ["degree", 0.01]]}
 
@@ -116,7 +127,13 @@ class RestartedGreedy(Method):
 
     def _read(self, perm, deg):
         self.bank_deg(perm, deg)
-        cands, _ = self.dec.torsos(perm, deg, self.dec.arch_best(self.ctx.arch), self.p["extract_max"])
+        ws = None
+        if self.p["star"]:                    # stars of parts at the archive's widths and a few random ones
+            ws = [int(x) for x in self.ctx.arch.selected()[0]]
+            top = ws[-1] if ws else te.MAX_TW
+            ws = np.unique(np.asarray(ws + [int(x) for x in self.g.integers(0, top + 1, size=self.p["star_extra"])],
+                                      dtype=np.int32))
+        cands, _ = self.dec.torsos(perm, deg, self.dec.arch_best(self.ctx.arch), self.p["extract_max"], ws)
         for q, w, t in cands:
             self.bank(q)
             self.readouts += 1

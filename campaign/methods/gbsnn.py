@@ -23,7 +23,10 @@ decomposition; every connected part of its elimination tree whose bags are
 small is a torso, wherever in the ordering it lies, and the score reads only
 the one at the ordering's end. Every ordering any arm evaluates is read for
 all widths at once, and each torso that beats the archive is written out as
-an ordering, evaluated exactly and banked. A claim that is not written out can
+an ordering, evaluated exactly and banked. With star=True several such parts
+around one central set of vertices are read too, at the widths of the archive's
+best 20 points and a few random ones (te_gbs_read; METHOD.md, Proposition 6).
+A claim that is not written out can
 belong to an ordering whose head breaks the cap of 500 (on the large family 1
 to 8 per cent of the claims); the keys the plasticity arm keeps are verified
 (verified, te_gbs_torso_at), the fitness of a candidate uses the claims.
@@ -65,6 +68,10 @@ run), with a floor:
   ls     Polishing (support). The archive's elite orderings are improved by
          the engine's targeted local searches (the ones EA-1 and EA-2 use).
 
+  rest   Optional (restart=True). Rollouts of min-fill, min-degree and the
+         incumbent network with fresh random thresholds; one that beats a
+         specialist becomes it, thresholds included.
+
   tree   Optional (gbdt=True). The same evolution strategy on a network that
          grows regression trees fitted to reward-weighted firing states
          (LightGBM by default), decoded at four targets because trees can
@@ -73,15 +80,23 @@ run), with a floor:
 
 The submission is the archive's exact best 20 points, as for every other
 method. Start: the same structure-aware starting portfolio as EA-1, EA-2, NE-1
-and NE-2.
+and NE-2, or with start="network" 16 rollouts of min-degree and min-fill as
+networks.
+
+Strictly local. mask=[...] hides dendritic inputs; a hidden input is no
+dimension of the search. With the static inputs ("static": everything computed
+before the run), the twin share and the clique quota hidden, a neuron sees only
+the eight inputs it can measure from its own spikes, and nothing computed from
+the whole graph is loaded.
+
+The defaults below are the configuration of 21 November 2026. The one that runs
+on the test set is picked by thesis300/select300.py among three candidates
+(thesis300/config300.py).
 
 Ablations (params): extract=False reads orderings at their end only;
 plastic=False removes the plasticity arm; grow=False the growth arm;
 polish=False the local searches; share=False the sharing of specialists;
-gbdt=True adds the trees; mask=[...] hides dendritic inputs ("spectral" the
-spectral coordinates, "static" everything computed before the run; the variant
-gbs-local hides the static inputs, the twin share and the clique quota, which
-leaves the inputs a neuron can measure from its own spikes);
+gbdt=True adds the trees; mask=["first spike time", ...] single inputs;
 learner="xgboost" or "random" changes the tree learner. Hardware precision:
 quant_bits=b runs every rollout with the shared synaptic weights rounded to b
 bits and the thresholds to 16 bits (quantised; variant gbs-w8).
@@ -378,14 +393,17 @@ class Search:
         self.name = name
         self.gbdt = gbdt
         p = owner.p
+        # the strategy searches the weights of the inputs the network has: a hidden input is no dimension of it
+        self.free = np.setdiff1d(np.arange(owner.nl), owner.mask_idx)
+        self.nl = len(self.free)
         self.struct = ge.min_degree_policy(owner.ns, p["depth"])
         self.lam_mult = 1
-        self.lam0 = 4 + int(3 * math.log(self.struct.dim))
+        self.lam0 = 4 + int(3 * math.log(self.dim))
         self.lam = self.lam0
         self.regime = "global"
-        self.es = SepCMAES(self.struct.dim, p["sigma0"], owner.g, mean=self.struct.get_vector(), lam=self.lam)
+        self.es = SepCMAES(self.dim, p["sigma0"], owner.g, mean=self.vector(), lam=self.lam)
         self.best_struct = self.struct.state()
-        self.best_theta = self.struct.get_vector()
+        self.best_theta = self.vector()
         self.run_best_theta = None
         self.best_fit = math.inf
         self.gen = self.restarts = self.stall = self.n_global = 0
@@ -395,6 +413,24 @@ class Search:
         self.cpu_boost = 0.0
         self.cpu_es = 0.0
         self.rows_X, self.rows_y, self.n_rows = [], [], 0
+
+    # ------------------------------------------------- the search vector: free weights, then the trees' leaves
+    @property
+    def dim(self):
+        return self.nl + self.struct.dim - self.o.nl
+
+    def vector(self):
+        """The current structure's parameters as a search vector."""
+        v = self.struct.get_vector()
+        return np.concatenate([v[self.free], v[self.o.nl:]])
+
+    @staticmethod
+    def expand(struct, vec, free, nl):
+        """A network of the given structure with the parameters of a search vector; hidden inputs weigh nothing."""
+        full = np.zeros(struct.dim)
+        full[free] = vec[: len(free)]
+        full[nl:] = vec[len(free):]
+        return struct.with_vector(full)
 
     def classical(self, k):
         """The two classical greedy rules as networks: 0 min-degree, 1 min-fill."""
@@ -410,22 +446,16 @@ class Search:
         fits = [self.fitness(self.classical(k), targets, strip) for k in (0, 1)]
         self.first = int(np.argmin(fits))
         self.struct = self.classical(self.first)
-        self.es = SepCMAES(self.struct.dim, o.p["sigma0"], o.g, mean=self.struct.get_vector(), lam=self.lam)
+        self.es = SepCMAES(self.dim, o.p["sigma0"], o.g, mean=self.vector(), lam=self.lam)
         self.best_struct = self.struct.state()
-        self.best_theta = self.struct.get_vector()
+        self.best_theta = self.vector()
 
     # ------------------------------------------------------------------ helpers
     def pol(self, vec):
-        pol = self.struct.with_vector(vec)
-        if len(self.o.mask_idx):
-            pol.lw[self.o.mask_idx] = 0.0
-        return pol
+        return self.expand(self.struct, vec, self.free, self.o.nl)
 
     def incumbent(self):
-        pol = ge.Policy.from_state(self.best_struct).with_vector(self.best_theta)
-        if len(self.o.mask_idx):
-            pol.lw[self.o.mask_idx] = 0.0
-        return pol
+        return self.expand(ge.Policy.from_state(self.best_struct), self.best_theta, self.free, self.o.nl)
 
     def my_targets(self, targets):
         """The linear network is blind to the target width (a shift of every potential) except through
@@ -470,7 +500,7 @@ class Search:
             vals[i] = per
             fits[i] = -total / (o.n * o.n)
         self.es.tell(fits)
-        c = float(np.abs(self.es.mean[: o.nl]).max())
+        c = float(np.abs(self.es.mean[: self.nl]).max())
         if c > 4.0 or 0.0 < c < 0.25:                    # the same search, at the scale of unit weights
             self.es.mean = self.es.mean / c
             self.es.sigma = float(self.es.sigma / c)
@@ -521,17 +551,17 @@ class Search:
             self.lam_mult = 1
             self.struct = ge.Policy.from_state(self.best_struct)
             sigma = p["sigma0"] * 10.0 ** (-2.0 * o.g.random())
-            mean = unit_scale(self.best_theta, o.nl)
+            mean = unit_scale(self.best_theta, self.nl)
         else:
             self.regime = "global"
             self.n_global += 1
             self.lam_mult = 2 ** min(self.n_global, p["max_doublings"])
             self.struct = self.classical(self.first + self.n_global)
             sigma = p["sigma0"]
-            mean = self.struct.get_vector() + o.g.normal(0.0, p["sigma0"], self.struct.dim)
-        self.lam0 = 4 + int(3 * math.log(self.struct.dim))
+            mean = self.vector() + o.g.normal(0.0, p["sigma0"], self.dim)
+        self.lam0 = 4 + int(3 * math.log(self.dim))
         self.lam = self.lam0 * self.lam_mult
-        self.es = SepCMAES(self.struct.dim, sigma, o.g, mean=mean, lam=self.lam)
+        self.es = SepCMAES(self.dim, sigma, o.g, mean=mean, lam=self.lam)
         self.stall = 0
         self.best_fit = math.inf
         self.run_best_theta = None
@@ -573,7 +603,7 @@ class Search:
         if best_eta == 0.0 and full:
             return
         if full:
-            leaves = np.asarray(self.es.mean[o.nl:]).reshape(-1, nleaf)
+            leaves = np.asarray(self.es.mean[self.nl:]).reshape(-1, nleaf)
             self.prune(int(np.argmin(leaves.max(1) - leaves.min(1))))
         if best_eta > 0.0:
             self.trees_stepped += 1
@@ -588,9 +618,9 @@ class Search:
         def ext(v, fill):
             return np.concatenate([np.asarray(v, dtype=np.float64), np.asarray(fill, dtype=np.float64)])
 
-        self.lam0 = 4 + int(3 * math.log(self.struct.dim))
+        self.lam0 = 4 + int(3 * math.log(self.dim))
         self.lam = self.lam0 * self.lam_mult
-        es = SepCMAES(self.struct.dim, old.sigma, self.o.g, mean=ext(old.mean, leaf), lam=self.lam)
+        es = SepCMAES(self.dim, old.sigma, self.o.g, mean=ext(old.mean, leaf), lam=self.lam)
         es.C = ext(old.C, np.full(k, max(1e-12, (init_std / max(old.sigma, 1e-12)) ** 2)))
         es.ps = ext(old.ps, np.zeros(k))
         es.pc = ext(old.pc, np.zeros(k))
@@ -600,13 +630,13 @@ class Search:
 
     def prune(self, k):
         nleaf = 1 << self.o.p["depth"]
-        keep = np.ones(self.struct.dim, dtype=bool)
-        keep[self.o.nl + k * nleaf: self.o.nl + (k + 1) * nleaf] = False
+        keep = np.ones(self.dim, dtype=bool)
+        keep[self.nl + k * nleaf: self.nl + (k + 1) * nleaf] = False
         old = self.es
         self.struct.drop_tree(k)
-        self.lam0 = 4 + int(3 * math.log(self.struct.dim))
+        self.lam0 = 4 + int(3 * math.log(self.dim))
         self.lam = self.lam0 * self.lam_mult
-        es = SepCMAES(self.struct.dim, old.sigma, self.o.g, mean=old.mean[keep], lam=self.lam)
+        es = SepCMAES(self.dim, old.sigma, self.o.g, mean=old.mean[keep], lam=self.lam)
         es.C, es.ps, es.pc = old.C[keep], old.ps[keep], old.pc[keep]
         self.es = es
         if self.run_best_theta is not None:
@@ -630,7 +660,10 @@ class Search:
         self.struct = ge.Policy.from_state(d["struct"])
         self.best_struct = d["best_struct"]
         self.lam0, self.lam, self.lam_mult = int(d["lam0"]), int(d["lam"]), int(d["lam_mult"])
-        self.es = SepCMAES(self.struct.dim, o.p["sigma0"], o.g, mean=d["es"]["mean"], lam=self.lam)
+        if len(d["es"]["mean"]) == self.struct.dim:      # a run saved before 23 December 2026: hidden inputs were dimensions
+            self.free = np.arange(o.nl)
+            self.nl = o.nl
+        self.es = SepCMAES(self.dim, o.p["sigma0"], o.g, mean=d["es"]["mean"], lam=self.lam)
         self.es.set_state(d["es"])
         self.best_theta = np.asarray(d["best_theta"], dtype=np.float64)
         rb = d["run_best_theta"]
@@ -655,30 +688,37 @@ class GBS(Method):
                 "polish": True, "ls_iters": 400, "ls_window": 24, "p_endpoint": 0.4,
                 "plastic": True, "np_batch": 24, "np_sigma": 0.1, "np_trees": 6, "np_p_endpoint": 0.2,
                 "grow": True, "grow_tries": 48,
-                "extract": True, "extract_max": 4, "share": True, "lin_aware": False,
+                "extract": True, "extract_max": 4, "star": False, "star_extra": 4, "share": True, "lin_aware": False,
                 "endpoint_shaping": True, "min_share": 0.05, "lin_share": 0.3, "credit_window": 4000.0, "mask": [],
-                "quant_bits": 0, "np_sigma_min": 0.02,
+                "quant_bits": 0, "np_sigma_min": 0.02, "start": "portfolio",
                 "restart": False, "rest_batch": 8, "rest_rules": [["fill", 1e-4], ["fill", 0.01], ["fill", 0.03], ["fill", 0.1],
                                                                  ["degree", 1e-4], ["degree", 0.01],
                                                                  ["learned", 0.01], ["learned", 0.03]]}
 
     # ------------------------------------------------------------------ setup
     def _setup(self):
-        S = structure.load(self.eng)
-        k = self.p["n_spectral"]
-        # eigenvectors of the normalised Laplacian carry a sqrt(degree) factor; dividing it out
-        # gives the smooth (random-walk) coordinates, along which a sweep is a linear potential
-        rw = S["spec"][:, :k].astype(np.float64) / np.sqrt(np.maximum(self.eng.deg0, 1))[:, None]
-        sd = rw.std(0)
-        rw = (rw - rw.mean(0)) / np.where(sd > 0, sd, 1.0)
-        self.stat = np.ascontiguousarray(np.hstack([S["stat"][:, :4], rw]).astype(np.float32))
+        # strictly local: every input that needs the whole graph is hidden. Then nothing computed from the whole
+        # graph is even loaded: no features, no twin classes, no cliques
+        self.local = all(x in self.p["mask"] for x in ("static", "twin share alive", "clique quota deficit"))
+        if self.local:
+            S = {"twin": None, "clique": None}
+            self.stat = np.zeros((self.n, 1), dtype=np.float32)
+        else:
+            S = structure.load(self.eng)
+            k = self.p["n_spectral"]
+            # eigenvectors of the normalised Laplacian carry a sqrt(degree) factor; dividing it out
+            # gives the smooth (random-walk) coordinates, along which a sweep is a linear potential
+            rw = S["spec"][:, :k].astype(np.float64) / np.sqrt(np.maximum(self.eng.deg0, 1))[:, None]
+            sd = rw.std(0)
+            rw = (rw - rw.mean(0)) / np.where(sd > 0, sd, 1.0)
+            self.stat = np.ascontiguousarray(np.hstack([S["stat"][:, :4], rw]).astype(np.float32))
         self.ns = self.stat.shape[1]
         self.dec = ge.Decoder(self.eng, self.stat, S["twin"], S["clique"])
         if self.p["quant_bits"]:
             self.dec.decode = quantised(self.dec.decode, int(self.p["quant_bits"]), self.ns + ge.NLIVE)
         # the linear network sees the target width only through the clique-quota input, which is zero
         # for every neuron unless the instance has large cliques
-        self.sees_target = bool(np.any(np.asarray(S["clique"]) >= 0))
+        self.sees_target = S["clique"] is not None and bool(np.any(np.asarray(S["clique"]) >= 0))
         self.nl = self.ns + ge.NLIVE
         self.nf = self.dec.nf
         self.inc = te.Inc(self.eng, 32)
@@ -700,6 +740,7 @@ class GBS(Method):
             + (["np"] if self.p["plastic"] else []) + (["grow"] if self.p["grow"] else []) \
             + (["rest"] if self.p["restart"] else [])
         self._nbrs = None                      # original neighbour lists, built when the growth arm first runs
+        self._rw, self._rw_age = None, 0       # widths read for stars (read_widths)
         self.pol_minfill = min_fill_policy(self.ns, self.p["depth"])
 
     def fit_tree(self, X, y, min_leaf):
@@ -751,12 +792,13 @@ class GBS(Method):
         n = self.n
         ws = sorted(strip)
         wsa = np.asarray(ws, dtype=np.int64)
+        rw = self.read_widths(must=ws) if self.p["star"] else None
         tb = np.full(len(ws), n, dtype=np.int64)
         per, bonus = [], 0.0
         for j, w in enumerate(targets):
             perm, deg, bad = self.dec.decode(pol, int(w), None, self.xbuf if record is not None else None)
             self.work += 1
-            tstar = self.bank_x(perm, deg)
+            tstar = self.bank_x(perm, deg, rw)
             if record is not None:
                 record(j)
             sw, st = self.eng.staircase(deg)
@@ -782,15 +824,37 @@ class GBS(Method):
         return total, per
 
     # ------------------------------------------------------------ the readout
-    def bank_x(self, perm, deg):
+    def read_widths(self, must=None, others=None):
+        """The widths an ordering is read at for stars of parts (single parts are read at every width at no
+        extra cost): the widths of the archive's best 20 points and a few drawn at random, so that every
+        width is visited over the rollouts. must: widths the caller needs; with others = k only k of the
+        archive's widths are added to them."""
+        if self._rw is None or self._rw_age >= 32:
+            ws = [int(x) for x in self.ctx.arch.selected()[0]]
+            self._rw = ws if ws else [int(x) for x in np.unique(np.linspace(0, te.MAX_TW, 20).astype(int))]
+            self._rw_age = 0
+        self._rw_age += 1
+        out = list(self._rw)
+        if others is not None and len(out) > others:
+            out = [out[int(i)] for i in self.g.integers(0, len(out), size=others)]
+        if self.p["star_extra"] and others is None:
+            out += [int(x) for x in self.g.integers(0, self._rw[-1] + 1, size=self.p["star_extra"])]
+        if must is not None:
+            out += [int(x) for x in must]
+        return np.unique(np.asarray(out, dtype=np.int32))
+
+    def bank_x(self, perm, deg, widths=None):
         """Bank an ordering and read its tree decomposition (torso extraction, engine/gbs_engine.c):
         every torso the decomposition holds that beats the archive is written out as an ordering,
         evaluated exactly and banked. Returns the smallest head per width the decomposition holds
-        (None without extraction)."""
+        (None without extraction). widths: where stars of parts are read too (default: read_widths)."""
         self.bank_deg(perm, deg)
         if not self.p["extract"]:
             return None
-        cands, tstar = self.dec.torsos(perm, deg, self.dec.arch_best(self.ctx.arch), self.p["extract_max"])
+        ws = None
+        if self.p["star"]:
+            ws = self.read_widths() if widths is None else widths
+        cands, tstar = self.dec.torsos(perm, deg, self.dec.arch_best(self.ctx.arch), self.p["extract_max"], ws)
         for q, w, t in cands:
             imp = self.bank(q)[0]
             self.work += 1
@@ -810,7 +874,7 @@ class GBS(Method):
         perm, deg, bad = self.dec.decode(pol, int(w if tgt is None else tgt), bias, self.xbuf if record else None,
                                          head=head)
         self.work += 1
-        tstar = self.bank_x(perm, deg)
+        tstar = self.bank_x(perm, deg, self.read_widths(must=[w], others=4) if self.p["star"] else None)
         sw, st = self.eng.staircase(deg)
         tsuf = staircase_t_at(sw, st, w, self.n)
         tw = tsuf
@@ -830,7 +894,7 @@ class GBS(Method):
         evaluation per rollout."""
         if tw >= tsuf:
             return int(tw)
-        t, q = self.dec.torso_at(perm, deg, w)
+        t, q = self.dec.torso_at(perm, deg, w, star=self.p["star"])
         if q is None:
             return int(tsuf)
         imp, d2, sw, st = self.bank(q)
@@ -875,11 +939,15 @@ class GBS(Method):
         self.work = 0.0                                       # rollouts and evaluations done: the bandit's clock
         self.extractions = self.extract_gains = self.shared = 0
         self.verifications = self.phantoms = 0
-        for perm, deg in seeding.portfolio(self.eng, self.crng, self.g):
-            self.bank_x(perm, deg)
+        if self.p["start"] == "network":
+            self._first_rollouts()
+        else:
+            for perm, deg in seeding.portfolio(self.eng, self.crng, self.g):
+                self.bank_x(perm, deg)
         self.S = {"lin": Search(self, "lin", False)}
         if self.p["gbdt"]:
             self.S["tree"] = Search(self, "tree", True)
+        self.empty = not len(self.ctx.arch.selected()[0])
         for srch in self.S.values():
             srch.start()
         self.cpu = {a: 0.0 for a in self.arms}                # work spent per arm
@@ -892,6 +960,19 @@ class GBS(Method):
         self.growth = {}
         self.rest_rate = [[0.0, 0.0] for _ in self.p["rest_rules"]]      # decayed [hypervolume gained, rollouts]
 
+    def _first_rollouts(self, count=16, most=400):
+        """A start that the network makes itself: the two classical rules as networks (min-degree and min-fill in
+        turn), ties broken by random thresholds. If none of the first `count` rollouts respects the cap of 500,
+        more follow with larger and larger noise until one does."""
+        rules = (ge.min_degree_policy(self.ns, self.p["depth"]), self.pol_minfill)
+        for k in range(most):
+            if k >= count and len(self.ctx.arch.selected()[0]):
+                break
+            noise = 1e-4 if k < count else 0.003 * 2.0 ** min(6, (k - count) // 20)
+            perm, deg, bad = self.dec.decode(rules[k % 2], 0, (noise * self.g.random(self.n)).astype(np.float32))
+            self.work += 1
+            self.bank_x(perm, deg)
+
     # --------------------------------------------------------------- one step
     def step(self):
         """One pull of one arm. The clock of the bandit is work (rollouts and exact evaluations; a
@@ -899,6 +980,13 @@ class GBS(Method):
         not CPU time: the same seed gives the same run (same machine and libraries), however loaded the
         machine is, and a time budget only decides where it stops. An arm's share of the work is proportional to the hypervolume it gained per
         unit of work over about its last `credit_window` units, with a floor."""
+        if self.empty:                           # no ordering within the cap yet: nothing to learn from
+            self._first_rollouts(0, 20)
+            self.empty = not len(self.ctx.arch.selected()[0])
+            if not self.empty:
+                for srch in self.S.values():
+                    srch.start()
+            return
         arm = None
         for a in self.arms:                      # every arm once before any comparison
             if self.rate[a][1] <= 0.0:
@@ -971,7 +1059,7 @@ class GBS(Method):
             b = (noise * self.g.random(self.n)).astype(np.float32)
             perm, deg, bad = self.dec.decode(pol, 0, b)
             self.work += 1
-            tstar = self.bank_x(perm, deg)
+            tstar = self.bank_x(perm, deg, self.read_widths(must=ws) if self.p["star"] else None)
             if bad >= 0 or not (self.p["plastic"] or self.p["grow"]):
                 continue
             sw, st = self.eng.staircase(deg)
@@ -1129,7 +1217,7 @@ class GBS(Method):
         tgt = int(sp.get("tgt", w))
         perm, deg, bad = self.dec.decode(ge.Policy.from_state(sp["pol"]), tgt, sp["bias"])
         self.work += 1
-        tstar = self.bank_x(perm, deg)
+        tstar = self.bank_x(perm, deg, self.read_widths(must=ws) if self.p["star"] else None)
         if bad >= 0 or tstar is None:
             return
         sw, st = self.eng.staircase(deg)
@@ -1251,7 +1339,7 @@ class GBS(Method):
                 "np_tree_steps": self.np_tree_steps, "grow_moves": self.grow_moves, "growth": self.growth,
                 "extractions": self.extractions, "extract_gains": self.extract_gains, "shared": self.shared,
                 "verifications": self.verifications, "phantoms": self.phantoms,
-                "rest_rate": [list(x) for x in self.rest_rate]}
+                "rest_rate": [list(x) for x in self.rest_rate], "rw": self._rw, "rw_age": self._rw_age}
 
     def set_state(self, d):
         self.g = np_rng_from_state(d["g"])
@@ -1279,6 +1367,8 @@ class GBS(Method):
         self.verifications = d.get("verifications", 0)
         self.phantoms = d.get("phantoms", 0)
         self.rest_rate = [list(x) for x in d.get("rest_rate", [[0.0, 0.0] for _ in self.p["rest_rules"]])]
+        self._rw, self._rw_age = d.get("rw"), int(d.get("rw_age", 0))
+        self.empty = not len(self.ctx.arch.selected()[0])
 
     def extra_status(self):
         tot = max(1e-9, sum(self.cpu.values()))

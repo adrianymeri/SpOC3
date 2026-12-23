@@ -50,6 +50,26 @@ def fixed_point(W, n, drive):
     return -r, (2.0 ** BK - 2) / (2 * r)
 
 
+def probe_fill(adj0):
+    """The one input that does not start at a trivial value, measured by the network itself before the first cycle:
+    the fill each neuron's own firing would create, that is, the pairs of its neighbours without a synapse. Neuron v
+    fires once; its receivers are marked. Then every receiver b, in a time slot of its own, sends one spike along its
+    synapses, and every marked neuron that hears it answers with one; v counts the answers on its own synapses. That
+    count is the sum over b of |N(b) and N(v)|, twice the number of pairs of neighbours that have a synapse. Binary
+    spikes, the graph's own synapses, two time steps per slot. Returns (fill, time steps, spikes delivered)."""
+    fill, steps, spikes = np.zeros(len(adj0), dtype=np.int64), 0, 0
+    for v, nb in enumerate(adj0):
+        d, answers = len(nb), 0
+        spikes += d
+        for b in nb:
+            heard = [a for a in adj0[b] if a in nb]              # b's spike reaches d(b) neurons, these are marked
+            spikes += len(adj0[b]) + sum(len(adj0[a]) for a in heard)
+            answers += len(heard)                                # each answer runs along the synapse to v, too
+        steps += 1 + 2 * d
+        fill[v] = (d * (d - 1) - answers) // 2
+    return fill, steps, spikes
+
+
 def reference(adj0, drive, W, target, twin, clique, fill0):
     """The elimination game with the network's potentials, written plainly: float64 inputs, fixed-point potentials."""
     n = len(adj0)
@@ -292,9 +312,13 @@ def main():
         if C.is_test(name) and not os.path.exists(os.path.join(HERE, "..", "state", "TEST_UNLOCKED")):
             raise SystemExit(f"{name} is a test instance and the test set is locked (thesis300/unlock_test.sh)")
         eng = te.Engine(C.instance_path(name))
-        S = structure.load(eng)
-        clq = S["clique"] if S["clique"] is not None else np.full(eng.n, -1, dtype=np.int32)
-        r = compare(eng, S["stat"][:, :12], S["twin"], clq, pol.lw[: pol.nl], 0)
+        if pol.ns == 1:                                 # a strictly local network: nothing about the whole graph is loaded
+            stat, twin, clq = np.zeros((eng.n, 1), dtype=np.float32), np.arange(eng.n, dtype=np.int32), np.full(eng.n, -1, dtype=np.int32)
+        else:
+            S = structure.load(eng)
+            stat, twin = S["stat"][:, :12], S["twin"]
+            clq = S["clique"] if S["clique"] is not None else np.full(eng.n, -1, dtype=np.int32)
+        r = compare(eng, stat, twin, clq, pol.lw[: pol.nl], 0)
         rows.append({"graph": name, "network": f"{fam} {k}", "n": eng.n, "m": eng.m, **(r or {"skipped": "cap"})})
         print(json.dumps(rows[-1]), flush=True)
     if a.out:

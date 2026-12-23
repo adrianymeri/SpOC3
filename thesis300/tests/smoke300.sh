@@ -24,7 +24,7 @@ sys.path.insert(0, "thesis300")
 import config300 as C
 fail = 0
 for name, v in C.VARIANT.items():
-    if v.get("gpu"):
+    if v.get("gpu") or v.get("ref"):
         continue
     rd = os.path.join(t, name)
     base = [py, "campaign/run_method.py", "--method", v["method"], "--instance", C.instance_path(inst),
@@ -41,7 +41,7 @@ for name, v in C.VARIANT.items():
     st = json.load(open(os.path.join(rd, "status.json"))) if os.path.exists(os.path.join(rd, "status.json")) else {}
     log = open(os.path.join(rd, "log.txt")).read() if os.path.exists(os.path.join(rd, "log.txt")) else ""
     ok = ok and st.get("state") == "slice-done" and (st.get("score") or 0) < 0 and "resumed from" in log
-    print(f"{name:<16} {'ok  ' if ok else 'FAIL'} score {st.get('score')} budget {st.get('budget_s')} sessions {st.get('sessions')}")
+    print(f"{name:<20} {'ok  ' if ok else 'FAIL'} score {st.get('score')} budget {st.get('budget_s')} sessions {st.get('sessions')}")
     fail += 0 if ok else 1
 sys.exit(1 if fail else 0)
 PYEOF

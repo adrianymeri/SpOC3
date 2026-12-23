@@ -1,19 +1,27 @@
 # thesis300: the thesis campaign on 300 test instances and two PACE 2017 families
 
-SpikeTorso (the thesis method; its key in the code is `gbs`, `campaign/methods/gbsnn.py`) against the nine methods of
-the OLA 2027 study, on 300 new instances and 91 PACE 2017 treewidth instances (33 of the exact track, 58 of the
-heuristic track), at equal computing time, with a learning control (restarted greedy rules with the same readout) and
-the two strongest PACE 2017 solvers beside them. What is
-measured and how it is judged is fixed in [`PROTOCOL.md`](PROTOCOL.md); the method is described in
+SpikeTorso (the thesis method, `campaign/methods/gbsnn.py`) against the nine methods of the OLA 2027 study, on 300 new
+instances and 91 PACE 2017 treewidth instances (33 of the exact track, 58 of the heuristic track), at equal computing
+time, with a learning control (restarted greedy rules with the same readout) and the two strongest PACE 2017 solvers
+beside them. What is measured and how it is judged is fixed in [`PROTOCOL.md`](PROTOCOL.md); the method is described in
 [`METHOD.md`](METHOD.md). This file is the operating manual for the server.
-
-The method's first version had gradient-boosted trees in every neuron's potential; in the version that runs here
-they are an option (`gbdt`), off by default and tested as the ablation `gbs-trees`. The competitors' columns are
-labelled by what runs: "CMA-ES stand-in (fcmaes recipe)", "Team HRI (re-implemented)", "cuda-torso (jakeforsey),
-GPU" (`PROTOCOL.md`, section 3).
 
 The campaign reuses the OLA 2027 campaign's run launcher, checkpoints, engine and methods (`campaign/`) unchanged and
 adds a supervisor that works in phases. It runs in a clone of its own, next to the OLA 2027 clone, never inside it.
+
+## In short
+
+```bash
+cd ~/SpOC3-thesis300
+thesis300/stop300.sh                    # only if an earlier version is running; nothing is lost
+git pull --ff-only
+thesis300/install300.sh && thesis300/start300.sh --resume
+```
+
+Everything after that is automatic: phase A, the choice of the configuration, the opening of the test set, every phase,
+the treewidth solvers, the frozen networks, the ceilings, a daily copy of the results, and the restart after a power
+cut. Nobody has to be there, and nobody may change anything in the clone until the end. Look in with
+`thesis300/status300.sh`; the line to read is `ALERTS`.
 
 ## Compute
 
@@ -21,38 +29,39 @@ Both CPU and GPU, at the same time, on the OLA 2027 server:
 
 - **CPU**: 31 cores of the 2 x Xeon Gold 6130 for every method except cuda-torso (one run per physical core; one
   core is kept for the supervisor, the aggregator and cuda-torso's host process). SpikeTorso itself needs no GPU.
-  About 100 MB of memory per run; disk about 60 GB at the end (checkpoints and stored submissions).
+  50 to 150 MB of memory per run, up to 800 MB for the CMA-ES stand-in on the largest PACE graphs and 2.5 GB for the
+  Java solver of phase K; disk about 45 GB at the end (checkpoints and stored submissions).
 - **GPU**: the Tesla V100 for the cuda-torso column only, one instance at a time. It needs up to 28 GB of GPU memory
   (the largest PACE graph) and as much as 14 GB of host memory for its own copy.
 
-## What runs
+## What runs, in this order
 
-| Phase | What | Runs | Levels | CPU-hours |
-|---|---|---:|---|---:|
-| A | SpikeTorso, its eleven variants, the two readout controls and the learning control on the development set (3 ESA instances, synth-1..30) | 495 | 1, 2 h | 990 |
-| B | the eight CPU methods, the learning control and SpikeTorso on the 300 test instances | 3,000 | 1, 2, 4, 8 h | 24,000 |
-| P | the same on the 33 PACE 2017 exact-track instances | 330 | 1, 2, 4 h | 1,320 |
-| H | the same on the 58 PACE 2017 heuristic-track instances (no GPU) | 580 | 1, 2, 4 h | 2,320 |
-| C | the eleven variants on 90 test instances | 990 | 1, 2, 4 h | 3,960 |
-| R | NE-1 and NE-2 with SpikeTorso's readout on the same 90 | 180 | 1, 2, 4 h | 720 |
-| D | seed 2 of SpikeTorso, NE-1 and NE-2 on the same 90 | 270 | 1, 2, 4, 8 h | 2,160 |
-| G | seeds 2 and 3 of SpikeTorso on all 300 test instances | 600 | 1, 2 h | 1,200 |
-| E | SpikeTorso on synth-1..30 up to 20 h | 30 | 4 to 20 h | 600 |
-| long | SpikeTorso on small-graph, medium-graph, large-graph, one core each, from the end of A | 3 | until the end | |
-| GPU | cuda-torso on the 300 test instances, then the 33 exact-track instances | 333 | 1, 2, 4 h | 1,332 GPU-h |
-| Z | frozen networks, no learning, after the unlock (`zeroshot300.py`) | 391 decodes | | a few |
-| K | FlowCutter and the PACE 2017 winner, after the CPU phases (`pace_ref.py`) | 782 | 1 h | 782 |
+| Phase | What | Runs | Levels | CPU-hours | Complete about |
+|---|---|---:|---|---:|---:|
+| A | three candidate configurations of SpikeTorso, two learning controls, and the parts of the old configuration, on the development set (3 ESA instances, synth-1..30) | 561 (396 started on 21 December) | 1, 2 h | 330 left | day 0.5 |
+| | `select300.py` picks the configuration, `unlock_test.sh` opens the test set | | | | day 0.5 |
+| B | the eight CPU methods, the learning control and SpikeTorso on the 300 test instances | 3,000 | 1, 2, 4 h | 12,000 | day 18.5 |
+| P | the same on the 33 PACE 2017 exact-track instances | 330 | 1, 2, 4 h | 1,320 | day 20.5 |
+| H | the same on the 58 PACE 2017 heuristic-track instances | 580 | 1, 2, 4 h | 2,320 | day 24 |
+| C | the twelve ablations on 90 test instances | 1,080 | 1, 2, 4 h | 4,320 | day 30.5 |
+| R | NE-1 and NE-2 with SpikeTorso's readout on the same 90 | 180 | 1, 2, 4 h | 720 | day 31.5 |
+| D | seed 2 of SpikeTorso, NE-1 and NE-2 on the same 90 | 270 | 1, 2, 4 h | 1,080 | day 33 |
+| G | seeds 2 and 3 of SpikeTorso on all 300 test instances | 600 | 1, 2 h | 1,020 | day 34.5 |
+| K | FlowCutter and the PACE 2017 winner on all 391 | 782 | 1 h | 782 | day 36 |
+| B8 | phase B's runs continued | 3,000 | 8 h | 12,000 | day 53.5 |
+| D8 | phase D's runs continued | 270 | 8 h | 1,080 | day 55 |
+| E | SpikeTorso on synth-1..30 up to 20 h | 30 | up to 20 h | 540 | day 56.5 |
+| long | SpikeTorso on small-graph, medium-graph, large-graph, one core each, from the selection | 3 | until the end | | |
+| GPU | cuda-torso on the 300 test instances (day 50.5), then on the 33 exact-track instances | 333 | 1, 2, 4 h | 1,332 GPU-h | day 56 |
+| Z | frozen networks, no learning, right after the unlock | 391 decodes | | a few | day 1 |
 
-With 28 run cores once the three long runs hold theirs, phases B to G need about 53 days after the unlock; the GPU
-needs 55.5 days. Set the end to 28 February 2027, 23:59 server time (`THESIS300_END` in `thesis300/state/env.sh`). The
-order is A, B, P, H, C, R, D, G, E; E also fills the time in which the test-set phases wait for the unlock. The main
-table is complete at 1 hour about 4 days after the unlock, at 2 hours after 9, at 4 hours after 18 and at 8 hours after
-36; the campaign can be stopped after any of these without losing the levels below. Unlock as soon as phase A has been
-reviewed: the GPU column is the longest chain.
+The days come from `tests/sim_supervisor300.py`, which runs the real supervisor against simulated runs on a simulated
+clock (`python3 thesis300/tests/sim_supervisor300.py --phase-a-done`; with crashes, hangs, outages and power cuts
+injected everything ends about a day later). Everything the thesis needs from the CPU is complete on day 36, the main
+table's GPU column on day 50. The end is set to 28 February 2027, 23:59 server time (`THESIS300_END` in
+`thesis300/state/env.sh`), about ten days after the last run should finish: a reserve, not a target.
 
-## Before starting (once)
-
-The OLA 2027 campaign must have ended (15 November, 23:59): this campaign needs the same cores.
+## Before the first start (once)
 
 ```bash
 cd ~
@@ -60,123 +69,122 @@ git clone https://github.com/adrianymeri/SpOC3.git SpOC3-thesis300
 cd SpOC3-thesis300
 git checkout thesis/gbs-spiking
 python3 -m pip install --user lightgbm              # numpy and scipy are there already
-thesis300/install300.sh                             # about 20 minutes; add --no-gpu to leave the GPU out for now
+thesis300/install300.sh                             # 20 to 30 minutes; add --no-gpu to leave the GPU out for now
 ```
 
-`install300.sh` checks the machine, builds the two engines and tests them (the engine against `esa_eval.py`, the
-spiking decoder against a slow reference decoder, the torso extraction against a reference written in the test and
-against `esa_eval.py`, and that the same seed gives the same run), builds the 300 test instances and the 33 PACE 2017 instances (shipped in `thesis300/pace/`) and compares every file with
-`instances300.json`, computes the structure caches, runs every variant for a few seconds on a development instance,
-sets up cuda-torso exactly as the OLA campaign did, and installs the cron entries. It starts nothing.
+`install300.sh` checks the machine, builds the two engines and tests them (the engine against `esa_eval.py`, the spiking
+decoder against a slow reference decoder, the torso extraction and the stars against plain versions, against
+`esa_eval.py` and against exhaustive search, and that the same seed gives the same run), builds the 300 test instances
+and the 91 PACE 2017 instances and compares every file with its manifest, computes the structure caches, checks the
+frozen analysis on invented scores, runs every variant for a few seconds on a development instance, sets up cuda-torso
+exactly as the OLA campaign did, builds the two treewidth solvers, installs the cron entries, and checks what the
+automatic unlock will check. It starts nothing, and it can be run again at any time while the campaign is stopped.
 
 If step 4 reports that test instances do not match the manifest, do not go on: the Python on the server orders sets
 differently from the one that froze the manifest. Copy `data300.tar.xz` from the Mac instead
 (`tar xJf data300.tar.xz` in the clone) and run `thesis300/install300.sh` again; it accepts the files only if every
 SHA-256 matches.
 
-## Running
+## Looking in
 
 ```bash
-thesis300/start300.sh --resume      # starts phase A (and keeps it running across reboots)
-thesis300/status300.sh              # where the campaign is; --refresh re-aggregates first
-thesis300/snapshot300.sh            # one archive for the Mac: thesis300/snapshots/thesis300-YYYYmmdd-HHMM.tgz
+thesis300/status300.sh              # where the campaign is (written every 15 minutes); --refresh re-aggregates first
 ```
 
-Copy a snapshot into `SpOC3/thesis300-results/` on the Mac and tell Claude its path, as with the OLA snapshots. A
-plain snapshot holds the tables, the status and every run's log and anytime curve. `--level 4` adds the stored
-submissions of the 4-hour level (about 200 MB; one level per archive) and `--long` the current submissions of the
-three long runs; these are what the independent re-scoring needs.
+The text (also in `thesis300/results/STATUS.txt`) says which phase and level is running, which configuration was
+chosen, how many runs have reached each level, wins and mean ranks at the last complete level, the long runs against
+the ESA board, how many level scores the engine and `esa_eval.py` have confirmed, and ALERTS. "ALERTS: none" is the
+normal state; a run listed as parked is tried again by itself.
 
-## The unlock: one deliberate step
-
-Phase A runs SpikeTorso, its variants and the controls on the development set at 1 and 2 hours, on the campaign's
-machine. When it is complete (`status300.sh` says so), apply the rule of `PROTOCOL.md` section 8 and send a snapshot:
+To keep a second copy of everything that matters on the Mac, run this there once a week (it copies only what is new:
+the tables, the decisions, every run's curve and every stored submission, but no checkpoints):
 
 ```bash
-python3 thesis300/phase_a_rule.py     # prints the decision; writes thesis300/state/phase_a_rule.json
-thesis300/snapshot300.sh
+rsync -az --include='*/' --include='*.json' --include='*.csv' --include='*.txt' --include='*.log' --include='TEST_UNLOCKED' \
+      --exclude='*' <server>:SpOC3-thesis300/thesis300/{results,state,runs} ~/Desktop/SpOC3/thesis300-results/live/
 ```
 
-If the rule changes the default (boosted trees or restarts on, local inputs only, or a part off), Claude prepares the
-commit and the steps; nothing has run on the test set yet, so the clone may still be updated then. `unlock_test.sh`
-refuses to unlock before `phase_a_rule.json` exists. When the method is final:
+`thesis300/snapshot300.sh` packs the current results into one archive instead (`--level 4` adds the stored submissions
+of the 4-hour level, `--long` those of the long runs). The supervisor writes a small dated copy to
+`thesis300/snapshots/` every day and keeps seven.
+
+## At the end
+
+The campaign stops by itself on its end date (or with `thesis300/stop300.sh` as soon as STATUS.txt shows every phase
+and the GPU complete). Then, once:
 
 ```bash
-git status            # clean, on the commit that will be frozen
-thesis300/unlock_test.sh
+thesis300/finish300.sh              # an hour or two: last checks, the readout control, the audit, the tests, one archive
 ```
 
-This writes `thesis300/state/TEST_UNLOCKED` with the commit, the hashes of the three manifests (the 300 and the two
-PACE families) and of the frozen networks, and the versions of Python, numpy, scipy and LightGBM. Within seconds the supervisor starts phase B and the GPU runs. From here on **do not
-pull, edit or check out anything in this clone**: the supervisor compares the working tree with the frozen commit
-every five minutes and stops starting test-set runs if they differ (STATUS.txt then says "TEST SET PAUSED" and why;
-restoring the commit resumes them).
+and on the Mac, with the name it prints: `scp <server>:SpOC3-thesis300/thesis300/snapshots/thesis300-...-levels-long.tgz
+~/Desktop/SpOC3/thesis300-results/`. Keep the clone on the server until the thesis is accepted: it holds every run's
+checkpoint.
 
-## Right after the unlock: phase Z and the ceilings
+## The selection and the unlock
 
-Two short jobs read the test set once, on a core of their own (PROTOCOL.md, sections 5 and 6):
+When phase A is complete the supervisor runs `select300.py` (the rule of `PROTOCOL.md`, section 8) and
+`unlock_test.sh`, then starts itself again with the chosen configuration. `state/selection.json` holds the choice and
+the ranks behind it, `state/TEST_UNLOCKED` the frozen commit, the hashes of the manifests and of the frozen networks,
+and the library versions, `state/milestones.log` what the two scripts printed. From then on **do not pull, edit or
+check out anything in this clone**: the supervisor compares the working tree with the frozen commit every five
+minutes and stops starting test-set runs if they differ (STATUS.txt then says "TEST SET PAUSED" and why; restoring the
+commit resumes them).
 
-```bash
-nohup python3 thesis300/zeroshot300.py --all > thesis300/results/zeroshot.log 2>&1 &    # a few CPU-hours
-nohup python3 thesis300/ceilings300.py --all > thesis300/results/ceilings.log 2>&1 &    # a few CPU-hours
-```
+To stop before the unlock and look first, create `thesis300/state/HOLD` before phase A ends. Then run by hand, in this
+order: `python3 thesis300/select300.py`, `thesis300/unlock_test.sh`, `rm thesis300/state/HOLD`.
+`python3 thesis300/select300.py --show` prints the candidates' table for what is complete without deciding anything.
 
-## Phase K: the PACE 2017 solvers
+## When something goes wrong
 
-Install them once, any time before (needs git, g++ and Java 8 or later; a portable JDK is fetched if there is none):
+- **Power cut, reboot**: nothing to do. Cron starts the supervisor again, every run continues from its last checkpoint
+  (at most ten minutes old), and its budget counts only what is in the checkpoint. A supervisor that hangs is replaced
+  after 30 minutes.
+- **A run crashes or hangs**: it is restarted; after three failures without progress it waits 30 minutes, then 1, 2 and
+  4 hours, while the others go on; if it still fails it is given up, its last submission stands, and STATUS.txt lists it
+  under ALERTS. The campaign never waits for it.
+- **Many runs fail at once**: new starts pause for ten minutes at a time and nothing is given up. Look at
+  `state/supervisor.log`, the disk (`df -h`), and the last lines of a failed run's `stdout.txt`.
+- **The disk fills**: no new run starts below 3 GB; below 10 GB STATUS.txt warns.
+- **Stopping on purpose**: `thesis300/stop300.sh` (every run writes a checkpoint first);
+  `thesis300/start300.sh --resume` continues.
+- **The GPU cannot hold an instance** (its `stdout.txt` says "out of memory"): it is given up after its retries. To skip
+  it at once, put its name on a line of `thesis300/state/gpu_skip`; the cell reads "not run" and the reason goes into
+  `DEVIATIONS.md`. That does not touch the frozen commit.
+- **A treewidth solver was not built** (STATUS.txt shows fewer than 782 runs in phase K): `thesis300/install_ref.sh`,
+  then `thesis300/restart300.sh`.
 
-```bash
-thesis300/install_ref.sh
-```
+## The results
 
-After the unlock, start phase K; it waits until the supervisor's CPU phases are complete and then uses the cores they
-free (one CPU-hour per run, 782 runs, about a day), resumable:
+`results/table_test.csv` is the sheet's data, one row per instance and level; `table_pace.csv` and `pace_endpoint.csv`
+the exact-track family, `table_hard.csv` and `hard_endpoint.csv` the heuristic-track family; `table_learning.csv`
+SpikeTorso against the learning control (what the learning adds); `table_ablation.csv`, `table_readout.csv`,
+`table_seeds.csv`, `table_seeds_all.csv` phases C, R, D and G; `table_reference.csv` the treewidth solvers;
+`table_start.csv` SpikeTorso's score before any learning; `table_parts.csv` every lead split into the endpoint's part
+and the staircase's; `table_time.csv` the time every method needs to reach the best other method's score;
+`table_anytime.csv` the scores after 1, 10 and 30 minutes; `table_dev.csv` phase A and E; `official.csv` and
+`official_time.csv` the long runs against the ESA board; `ceilings.json` the certified ceilings; `zeroshot/` the frozen
+networks. `finish300.sh` adds `control.csv` (the stored submissions of every method read by torso extraction),
+`audit.csv` (the neuromorphic audit) and `outcomes.txt`.
 
-```bash
-nohup python3 thesis300/pace_ref.py --all > thesis300/results/reference.log 2>&1 &
-```
-
-`zeroshot300.py` decodes the frozen networks of `frozen/` (it checks their SHA-256 against `frozen/SHA256SUMS`
-first) with no learning and stores one submission per instance in `results/zeroshot/`; `ceilings300.py` writes
-`results/ceilings.json` and the certificates. Both resume where they stopped, and both refuse test instances before
-the unlock. Their outputs are in `results/`, which git ignores, so the frozen working tree stays clean. Every snapshot
-after that carries them (`results/zeroshot/`, `results/ceilings.json`, `results/ceilings_cert/`).
-
-## Stopping, resuming, a power cut
-
-`thesis300/stop300.sh` stops everything cleanly (every run writes a checkpoint first);
-`thesis300/start300.sh --resume` continues every run from where it stopped. After a reboot or a power cut the cron
-entries restart the supervisor, which restarts every run from its last checkpoint; a run loses at most the time since
-that checkpoint, and its budget counts only what is in the checkpoint. A run that crashes more than six times in an
-hour is parked for an hour and listed under ALERTS.
-
-## What to look at
-
-`thesis300/results/STATUS.txt` (the same text `status300.sh` prints): the phase and level, how many runs have reached
-each level, the test set's lock state, wins and mean ranks at the last complete level, the long runs against the ESA
-board, the number of level scores confirmed by the engine and by `esa_eval.py`, and ALERTS. "ALERTS: none" is the
-normal state. `thesis300/results/table_test.csv` is the sheet's data, one row per instance and level; `table_pace.csv` and `pace_endpoint.csv` the PACE family's; `table_start.csv` SpikeTorso's score before any learning (its classical starting orderings with the readout) against the best other method at every level; `table_learning.csv` SpikeTorso against the learning control (what the learning adds); `table_parts.csv` every lead split into the endpoint's part and the staircase's; `table_hard.csv` and `hard_endpoint.csv` the hard PACE family.
-
-## If the GPU cannot hold an instance
-
-cuda-torso keeps two dense 1,024 x n x n tensors on the GPU. If its run on one instance keeps failing (STATUS.txt
-lists it under ALERTS as parked after repeated crashes; `campaign/runs`-style logs in
-`thesis300/runs/<instance>/cuda_torso/stdout.txt` say "out of memory"), put the instance's name on a line of
-`thesis300/state/gpu_skip`: the GPU goes on with the others, the cell reads "not run", and the reason goes into
-`DEVIATIONS.md`. Nothing else changes, and it does not touch the frozen commit.
+`python3 thesis300/analyze300.py` computes every outcome and test of `PROTOCOL.md`, section 6, from what is complete at
+that moment and writes `results/outcomes.txt` and `results/outcomes.json`. It is frozen with the rest: it was written
+before any result was seen, and the thesis quotes its numbers.
 
 ## Files
 
-`config300.py` what runs (instances, variants, levels, phases); `supervisor300.py` the scheduler;
-`aggregate300.py` results, stored-submission checks, STATUS.txt; `extract_control.py` the stored submissions of every
-method read by torso extraction (run it after a level of phase B or P is complete: `python3 thesis300/extract_control.py`,
-then `thesis300/snapshot300.sh`); `generate300.py`, `instances300.json` the 300 test instances; `pace300.py`,
-`instances_pace.json`, `pace/` the PACE 2017 family; `install300.sh`, `start300.sh`, `stop300.sh`, `status300.sh`,
-`restart300.sh`, `snapshot300.sh`, `unlock_test.sh`; `tests/smoke300.sh` every variant for seconds;
-`tests/test_campaign300.sh` a miniature campaign end to end (levels of seconds, development instances in the role of
-the test set and of the PACE family). `zeroshot300.py` and `frozen/` phase Z (frozen networks, no learning);
-`ceilings300.py` the certified ceilings (with `bound_width.py` at the top of the repository); `tests/test_bound_width.py`
-the bounds against exhaustive search; `phase_a_rule.py` the rule of `PROTOCOL.md` section 8; `pace_ref.py`,
-`install_ref.sh` phase K; `instances_pace_h.json`, `pace_h/` the hard PACE family; `snn/spiking_elimination.py` the
-network spike by spike in Brian2 (optional: `python3 -m pip install --user brian2`); `REVIEW.md` the review of 22
-December 2026.
+`config300.py` what runs (instances, variants, levels, phases); `supervisor300.py` the scheduler; `select300.py` the
+rule of `PROTOCOL.md` section 8; `aggregate300.py` results, stored-submission checks, STATUS.txt; `analyze300.py` the
+outcomes and tests of `PROTOCOL.md` section 6; `extract_control.py` the readout on stored submissions; `audit300.py` the
+neuromorphic audit; `finish300.sh` everything that is done once at the end;
+`generate300.py`, `instances300.json` the 300 test instances; `pace300.py`, `instances_pace.json`, `pace/`,
+`instances_pace_h.json`, `pace_h/` the two PACE 2017 families; `zeroshot300.py` and `frozen/` phase Z;
+`ceilings300.py` the certified ceilings (with `bound_width.py` at the top of the repository); `pace_ref.py`,
+`install_ref.sh` phase K; `install300.sh`, `start300.sh`, `stop300.sh`, `status300.sh`, `restart300.sh`,
+`snapshot300.sh`, `backup300.sh`, `unlock_test.sh`. `snn/spiking_elimination.py` is the network spike by spike in Brian2
+(optional: `python3 -m pip install --user brian2`). Tests: `tests/smoke300.sh` every variant for seconds;
+`tests/test_campaign300.sh` a miniature campaign that nobody touches, with a power cut and a run that always crashes;
+`tests/sim_supervisor300.py` the whole campaign on a simulated clock; `tests/test_analysis.py` the analysis on invented
+scores with known answers; `tests/test_bound_width.py` the bounds against
+exhaustive search; `tests/test_snn.py` the spiking simulation. `REVIEW.md` holds the reviews of December 2026,
+`DEVIATIONS.md` whatever departs from the protocol after the unlock.

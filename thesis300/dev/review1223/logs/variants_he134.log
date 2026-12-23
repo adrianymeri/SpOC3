@@ -1,0 +1,16 @@
+he134    fcmaes                 ok    score -3378528 budget 22.0 init at 1.7 s, peak 230 MB, wall 23 s
+he134    hri                    ok    score 0 budget 22.0 init at 0.0 s, peak 33 MB, wall 23 s
+he134    hc                     ok    score 0 budget 22.2 init at 0.1 s, peak 48 MB, wall 23 s
+he134    ea1                    ok    score -3337199 budget 22.1 init at 1.7 s, peak 69 MB, wall 23 s
+he134    ea2                    ok    score -3185155 budget 22.3 init at 0.5 s, peak 63 MB, wall 23 s
+he134    nsga2                  ok    score 0 budget 22.1 init at 1.2 s, peak 42 MB, wall 24 s
+he134    ne1                    ok    score -3508631 budget 24.0 init at 0.5 s, peak 52 MB, wall 37 s
+he134    ne2                    ok    score -3570746 budget 22.3 init at 1.2 s, peak 55 MB, wall 34 s
+he134    ne1xs                  ok    score -3572613 budget 23.9 init at 1.0 s, peak 52 MB, wall 37 s
+he134    ne2xs                  ok    score -3623914 budget 22.2 init at 2.2 s, peak 57 MB, wall 34 s
+he134    gbs                    ok    score -3645070 budget 22.2 init at 0.9 s, peak 77 MB, wall 34 s
+he134    gbs-star-rest          ok    score -3663194 budget 22.1 init at 1.2 s, peak 80 MB, wall 34 s
+he134    gbs-star-rest-local    ok    score -3653700 budget 22.1 init at 3.3 s, peak 79 MB, wall 33 s
+he134    gbs-trees              ok    score -3651442 budget 22.2 init at 0.7 s, peak 99 MB, wall 29 s
+he134    rgx                    ok    score -3393013 budget 22.0 init at 0.5 s, peak 48 MB, wall 30 s
+he134    rgxs                   ok    score -3432706 budget 22.2 init at 0.9 s, peak 48 MB, wall 34 s

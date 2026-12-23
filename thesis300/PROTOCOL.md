@@ -1,25 +1,27 @@
 # Evaluation protocol of the thesis campaign (300 test instances and two PACE 2017 families)
 
-*Written on 13 November 2026 and revised on 15, 17 and 21 November 2026, on 21 December 2026 and on 22 December 2026
-(section 9 lists the last two revisions; earlier ones are described in `thesis300/DEVIATIONS.md`). Every date is
-before any method was run on a test instance, and the revision of 22 December was written before any phase-A score
-had been looked at. The file is part of the commit that `thesis300/unlock_test.sh` freezes; from then on it is not
-edited. Anything that later departs from it is recorded, with its date and reason, in `thesis300/DEVIATIONS.md`.*
+*Written on 13 November 2026 and revised on 15, 17 and 21 November and on 21, 22 and 23 December 2026 (section 9 lists
+the December revisions; earlier ones are described in `thesis300/DEVIATIONS.md`). Every date is before any method was
+run on a test instance, and the revisions of 22 and 23 December were written before any phase-A score had been looked
+at. The file is part of the commit that is frozen when the test set is opened; from then on it is not edited. Anything
+that later departs from it is recorded, with its date and reason, in `thesis300/DEVIATIONS.md`.*
 
 ## 1. Question
 
-Does the thesis method, SpikeTorso (a spiking elimination network read by torso extraction; its key in the code is
-`gbs`, `campaign/methods/gbsnn.py`), find better torso decompositions than the nine methods of the OLA 2027 study at
-equal computing time, on instances that played no part in its design, including graphs that none of the generators
-made? Which of its parts are responsible for the difference? How much of the difference is the readout, which any
+Does the thesis method, SpikeTorso (a spiking elimination network read by torso extraction,
+`campaign/methods/gbsnn.py`; `spk` in the campaign's tables, `gbs` in the code and on the development set), find better
+torso decompositions than the nine methods of the OLA 2027 study at equal computing time, on instances that played no
+part in its design, including graphs that none of the generators made? Which of its parts are responsible for the
+difference? How much of the difference is the readout, which any
 method could use, and how much is the learning, which the restarted greedy rules of the learning control do not do?
 And where does it stand against the treewidth community's best solvers?
 
 ## 2. Instances
 
 The development set is the three ESA instances and synth-1 to synth-30 (`data/`). Every design decision, every
-parameter value and every pilot run of SpikeTorso used these 33 instances only; the pilots of 22 December 2026 also used
-small graphs of the PACE 2017 exact track with fewer than 500 vertices, which the PACE family below excludes.
+parameter value and every pilot run of SpikeTorso used these 33 instances only; the pilots of 22 and 23 December 2026
+also used graphs of PACE 2017 that the two PACE families below leave out: exact-track graphs with fewer than 500
+vertices, and heuristic-track graphs with more than 3,750 vertices or a min-degree width above 500.
 
 The test set is 300 new instances in three families of 100, built by `thesis300/generate300.py` with the generators and
 parameters that built synth-1 to synth-30 and the seeds 11 to 110 (seeds 1 to 10 built the development instances):
@@ -54,10 +56,10 @@ treewidth is published for them. Twelve instances in the size range are left out
 exceeds 500 (listed in the manifest). The rule and the files were fixed on 22 December 2026, before any method was run
 on these graphs.
 
-Both PACE families count as part of the test set for the lock. Until `thesis300/unlock_test.sh` is run, the supervisor
+Both PACE families count as part of the test set for the lock. Until the test set is opened (section 8) the supervisor
 starts nothing on a test instance; the campaign's own tests use development instances in the role of the test set and
-of the PACE families. The unlock records the commit of the code. After it, the supervisor starts test-set runs only
-while the working tree is exactly that commit.
+of the PACE families. The unlock records the commit of the code and the configuration picked in phase A. After it, the
+supervisor starts test-set runs only while the working tree is exactly that commit.
 
 Three limitations are stated here so that they are not discovered later. The medium and large families are rewirings
 of one template each: 100 different graphs, whose scores differ, but not samples of a broad distribution. The small
@@ -79,52 +81,64 @@ code.
 | Hill Climbing | this group's hill climbing | `campaign/methods/baselines.py`, unchanged |
 | EA-1, EA-2, EA-3 | MEMETIC-PERM, TORSO-QD, NSGA-II | `campaign/methods/`, unchanged |
 | NE-1, NE-2 | ANE, AQD-NE | `campaign/methods/neuro.py`, unchanged |
-| SpikeTorso | the thesis method | `campaign/methods/gbsnn.py`, `campaign/engine/gbs_engine.c` |
-| Restarted greedy + torso readout (control) | the learning control `rgx`: min-fill and min-degree with random priorities, restarted, every ordering read by SpikeTorso's readout; nothing is learned (the iterative greedy scheme of Kask, Gelfand, Otten and Dechter, AAAI 2011) | `campaign/methods/readout.py`; a column of its own, never one of the "other methods" |
-| NE-1 + readout, NE-2 + readout | controls: NE-1 and NE-2 with SpikeTorso's readout | `campaign/methods/readout.py`; not in the main table |
+| SpikeTorso | the thesis method, in the configuration that phase A picks (section 8); key `spk` | `campaign/methods/gbsnn.py`, `campaign/engine/gbs_engine.c` |
+| Restarted greedy + torso readout (control) | the learning control: min-fill and min-degree with random priorities, restarted, every ordering read by SpikeTorso's readout; nothing is learned (the iterative greedy scheme of Kask, Gelfand, Otten and Dechter, AAAI 2011). Two versions, `rgx` (single parts) and `rgxs` (also stars of parts, `METHOD.md` section 3.4); phase A picks the stronger one | `campaign/methods/readout.py`; a column of its own, never one of the "other methods" |
+| NE-1 + readout, NE-2 + readout | controls: NE-1 and NE-2 with the same readout as the learning control | `campaign/methods/readout.py`; not in the main table |
 
 The nine earlier methods run with the code and the parameters of the OLA 2027 campaign (branch
-`ola2027-evolutionary`, commit 2064eb7); none of them was retuned for this campaign. SpikeTorso runs with its default
-parameters, the same on every instance; nothing in it reads an instance's name or family. All methods bank every
+`ola2027-evolutionary`, commit 2064eb7); none of them was retuned for this campaign. SpikeTorso runs with one
+configuration, the same on every instance; nothing in it reads an instance's name or family. All methods bank every
 evaluated ordering in the same archive type and submit the archive's exact best 20 points.
 
 One preprocessing step is outside every budget: the structure of an instance (core numbers, twin classes, large
 cliques, eight spectral coordinates; `campaign/structure.py`) is computed once per instance at installation and
 cached. It costs 0.4 CPU-seconds on a small or medium instance and 2 on a large one, and the same cache is read by
-every method that uses it (EA-1, EA-2, NE-1, NE-2, SpikeTorso and the learning control; the CMA-ES stand-in computes
-its own features inside its budget).
+every method that uses it (EA-1, EA-2, NE-1, NE-2, the learning control, and SpikeTorso unless the strictly local
+configuration is picked, which reads nothing of it; the CMA-ES stand-in computes its own features inside its budget).
 
 The score reads an ordering at its end: the torso is the part after position t. SpikeTorso reads the whole tree
 decomposition an ordering defines and banks every torso it holds (torso extraction, `METHOD.md` section 3). The
 earlier methods bank what the score reads. Three controls separate what that readout is worth from what the rest of
 SpikeTorso adds:
 
-- `rgx`, the learning control: the readout on top of restarted classical rules, with no learning at all. It runs
-  wherever SpikeTorso is compared (phases A, B, P and H). On the development set at three minutes it beat the nine
-  methods' 16-hour best on every large instance and came within a median 4,340 of SpikeTorso there (`METHOD.md`
-  section 6.4), so it is the baseline that decides what the learning is worth.
-- `ne1x` and `ne2x` (`campaign/methods/readout.py`): NE-1 and NE-2, the two strongest earlier methods on the
-  development set, with the same readout applied to every ordering they bank; their search is untouched.
+- the learning control (`rgx` or `rgxs`): the readout on top of restarted classical rules, with no learning at all. It
+  runs wherever SpikeTorso is compared (phases A, B, P and H). It starts from the structure-aware orderings that EA-1,
+  EA-2, NE-1 and NE-2 start from. On the development set at three minutes it beat the nine methods' 16-hour best on
+  every large instance (`METHOD.md` section 6.4), so it is the baseline that decides what the learning is worth.
+- `ne1x` and `ne2x`, or `ne1xs` and `ne2xs` with stars (`campaign/methods/readout.py`): NE-1 and NE-2, the two
+  strongest earlier methods on the development set, with the same readout applied to every ordering they bank; their
+  search is untouched.
 - `thesis300/extract_control.py`: every stored level submission of every method is read by the extraction and
   re-scored. This sees only the at most 20 orderings a method submitted, so it is a lower bound on what the readout
   would give that method.
 
-The variants of SpikeTorso switch one part off or add one, everything else unchanged: no torso extraction
-(`gbs-noextract`: orderings are read at their end only), no plasticity by node perturbation (`gbs-noplastic`), no
-growth moves (`gbs-nogrow`), no local-search polishing (`gbs-nopolish`), weight perturbation and the readout alone
-(`gbs-linear`), gradient-boosted trees in the potential (`gbs-trees`, LightGBM), no spike-timing inputs
-(`gbs-nospike`), no fill inputs (`gbs-nofill`), strictly local inputs (`gbs-local`: only the eight inputs a neuron
-measures from its own spikes; the twelve static inputs, the twin share and the clique quota are cut), and restarts
-(`gbs-rest`: one more arm with rollouts of min-fill, min-degree and the incumbent network under fresh random
-thresholds). One more variant is not a part but a constraint of neuromorphic hardware: `gbs-w8` runs every rollout
-with the network's shared synaptic weights rounded to 8 bits (one scale per network) and its thresholds to 16 bits,
-and the search judges every candidate that way. It measures what digital neuromorphic precision costs; it never
-changes the default (section 8).
+Phase A runs three candidate configurations of SpikeTorso (`config300.CANDIDATES`), named in advance:
 
-Two solvers of the treewidth community run outside the supervisor (phase K): FlowCutter (Strasser) and the winner of
+1. `gbs`: the configuration of 21 November 2026. All 22 inputs, the readout of single parts, no restarts.
+2. `gbs-star-rest`: the same with two parts added. The readout also reads stars of parts (`METHOD.md`, Proposition 6),
+   at the widths of the archive's best 20 points and four random ones per ordering; and one more arm restarts min-fill,
+   min-degree and the incumbent network with fresh random thresholds.
+3. `gbs-star-rest-local`: the second one, strictly local. A neuron sees only the eight inputs it can measure from its
+   own spikes; the twelve static inputs, the twin share and the clique quota are cut, nothing is computed from the whole
+   graph beforehand, and the first orderings come from the network itself (min-degree and min-fill as networks with
+   random ties) instead of the structure-aware portfolio.
+
+The ablations change one part of the picked configuration, everything else unchanged. Twelve variants: no torso
+extraction (`spk-noextract`: orderings are read at their end only); stars switched (`spk-nostar`, or `spk-star` if the
+picked configuration has none); restarts switched (`spk-norest`, or `spk-rest`); no plasticity by node perturbation
+(`spk-noplastic`); no growth moves (`spk-nogrow`); no local-search polishing (`spk-nopolish`); weight perturbation and
+the readout alone (`spk-linear`: no plasticity, growth, polishing or restarts); gradient-boosted trees in the potential
+(`spk-trees`, LightGBM); no spike-timing inputs (`spk-nospike`); no fill inputs (`spk-nofill`); the other set of inputs
+(`spk-allinputs`, all 22 with the structure-aware start, or `spk-local` if the picked configuration uses all of them);
+and one constraint of neuromorphic hardware, `spk-w8`: every rollout runs with the network's shared synaptic weights
+rounded to 8 bits (one scale per network) and its thresholds to 16 bits, and the search judges every candidate that
+way. The same parts of the configuration of 21 November (`gbs-noextract` and so on) run on the development set in phase
+A and are reported; they decide nothing.
+
+Two solvers of the treewidth community run as references (phase K): FlowCutter (Strasser) and the winner of
 the PACE 2017 heuristic track (Tamaki, Ohtsuka, Sato and Makii), at fixed commits (`thesis300/install_ref.sh`). They
 minimise the width of the whole graph; each decomposition they print is turned into an ordering and scored at its end
-and with SpikeTorso's readout (`thesis300/pace_ref.py`).
+and with the picked configuration's readout, stars at every width included if it reads them (`thesis300/pace_ref.py`).
 
 ## 4. Budgets and the machine
 
@@ -134,64 +148,83 @@ CPU-hours in the main table; a run is stopped at each level, the submission it h
 (`runs/<instance>/<variant>/levels/L<h>h.json`), and it continues from its checkpoint. cuda-torso runs on the GPU,
 one instance at a time, at 1, 2 and 4 hours of wall time; a GPU-hour is compared with a CPU-hour of the same number,
 which favours the GPU method. It has no 8-hour level, and no runs on the hard PACE family: the GPU is the campaign's
-longest chain. A GPU round visits the 300 test instances before the PACE family. cuda-torso keeps two dense
+longest chain. The GPU finishes the three levels on the 300 test instances before it turns to the PACE family. cuda-torso keeps two dense
 1,024 x n x n boolean tensors on the GPU, 28 GB for the largest PACE graph (n = 3,706); if the V100 cannot hold one,
 the instance is listed in `thesis300/state/gpu_skip`, its GPU cell reads "not run" and the reason is recorded in
 `DEVIATIONS.md`. The reference solvers of phase K run for one CPU-hour each (PACE 2017 gave them 30 minutes).
 
 Rounds: within a phase nobody receives the next level until every run of the phase has reached the current one, and a
-round visits the instances in the order S001, M001, L001, S002, and so on. A table at a level is reported only when the
-level is complete for every instance and method it compares. Because of the rounds the campaign can be stopped after
-any complete level without losing the comparison at the levels below it.
+round visits the instances in the order S001, M001, L001, S002, and so on. A core that a round leaves idle at its end
+takes a run of the phases behind it. A table at a level is reported only when the level is complete for every instance
+and method it compares. Because of the rounds the campaign can be stopped after any complete level without losing the
+comparison at the levels below it.
+
+Failures. A run that crashes or goes silent continues from its last checkpoint (at most ten minutes old). After three
+failures without progress it is set aside for 30 minutes, then for 1, 2 and 4 hours; if it still fails while other
+runs end well, it is given up: its last submission stands for the levels it did not reach, for whatever method it is;
+`results/levels.csv` marks those levels, and the thesis lists the runs. Nothing is given up while many
+runs fail at once, which is the machine's fault, not a method's (`supervisor300.py`).
 
 ## 5. Phases
 
 | Phase | Runs | Instances | Levels | Purpose |
 |---|---|---|---|---|
-| A | SpikeTorso, its eleven variants, `ne1x`, `ne2x`, `rgx` | development set (33) | 1, 2 h | last check on the campaign's machine; the rule of section 8 |
-| B | eight CPU methods, `rgx` and SpikeTorso; cuda-torso on the GPU | test set (300) | 1, 2, 4, 8 h (GPU 1, 2, 4 h) | the main table |
-| P | eight CPU methods, `rgx` and SpikeTorso; cuda-torso on the GPU | PACE family (33) | 1, 2, 4 h (GPU 1, 2, 4 h) | graphs no generator made, exact treewidth known |
-| H | eight CPU methods, `rgx` and SpikeTorso | hard PACE family (58) | 1, 2, 4 h | harder graphs no generator made |
-| C | the eleven variants | first 30 test instances of each family (90) | 1, 2, 4 h | what each part contributes; what 8-bit synapses cost |
-| R | `ne1x`, `ne2x` | the same 90 | 1, 2, 4 h | the readout without the network |
-| D | seed 2 of SpikeTorso, NE-1 and NE-2 | the same 90 | 1, 2, 4, 8 h | run-to-run variation of the three best methods |
+| A | the three candidates of SpikeTorso, both learning controls; the ten parts of the configuration of 21 November, `ne1x`, `ne2x` | development set (33) | 1, 2 h | picks the configuration and the control (section 8) |
+| B | eight CPU methods, the control and SpikeTorso; cuda-torso on the GPU | test set (300) | 1, 2, 4 h (GPU 1, 2, 4 h) | the main table |
+| P | the same | PACE family (33) | 1, 2, 4 h (GPU 1, 2, 4 h) | graphs no generator made, exact treewidth known |
+| H | the same, without the GPU | hard PACE family (58) | 1, 2, 4 h | harder graphs no generator made |
+| C | the twelve ablations | first 30 test instances of each family (90) | 1, 2, 4 h | what each part contributes; what 8-bit synapses cost |
+| R | NE-1 and NE-2 with the readout | the same 90 | 1, 2, 4 h | the readout without the network |
+| D | seed 2 of SpikeTorso, NE-1 and NE-2 | the same 90 | 1, 2, 4 h | run-to-run variation of the three best methods |
 | G | seeds 2 and 3 of SpikeTorso | test set (300) | 1, 2 h | does every seed win, on every instance |
-| E | SpikeTorso | synth-1 to synth-30 | 4, 8, 12, 16, 20 h | comparison with the OLA 2027 levels |
-| Z | the frozen networks of `thesis300/frozen/`, no learning (`zeroshot300.py`) | test set and both PACE families (391) | one decode per instance | does what was learned on one graph carry to new graphs |
 | K | the two PACE 2017 solvers (`pace_ref.py`) | test set and both PACE families (391) | 1 h | the treewidth community's solvers |
+| B8 | phase B's runs, continued | test set (300) | 8 h | does the lead last |
+| D8 | phase D's runs, continued | the 90 | 8 h | the same for the seeds |
+| E | SpikeTorso | synth-1 to synth-30 | up to 20 h | comparison with the OLA 2027 levels |
+| Z | the frozen networks of `thesis300/frozen/`, no learning (`zeroshot300.py`) | test set and both PACE families (391) | one decode per network | does what was learned on one graph carry to new graphs |
 
-SpikeTorso also runs on each of the three ESA instances on a core of its own from the end of phase A to the end of
-the campaign. Phases B, P, H, C, R, D, G, Z and K are locked until the unlock; E runs while they wait. Phase Z runs
-once, right after the unlock, on a core of its own (a few CPU-hours); phase K runs when the supervisor's CPU phases are
-complete, on the cores they free (782 CPU-hours, about a day). If the campaign ends before a phase is complete, the
-phase is reported as incomplete with the levels it has. Phases B to G need about 35,700 CPU-hours after the unlock, 53
-days on 28 cores; the GPU needs 1,332 GPU-hours (55.5 days), and the main table's GPU column is complete after 1,200 of
-them (50 days). Phase A's 495 runs need 990 CPU-hours, of which the 396 runs of the variants that existed on 21 December
-had already run when this revision was written.
+SpikeTorso also runs on each of the three ESA instances on a core of its own from the selection to the end of the
+campaign. All phases but A and E are locked until the test set is opened. Phase Z and the certified ceilings run once,
+right after the unlock, on a core each (a few CPU-hours). The order is by importance: the primary outcome is read at 4
+hours, so every phase reaches 4 hours before any run goes on to 8. If the campaign ends before a phase is complete,
+the phase is reported as incomplete with the levels and instances it has.
+
+Phases B to K need 23,560 CPU-hours after the unlock, 35 days on 28 cores; B8, D8 and E another 13,620, 20 days. The
+GPU needs 1,332 GPU-hours (55.5 days), and the main table's GPU column is complete after 1,200 of them (50 days). The
+timetable was checked by running the campaign's supervisor against simulated runs on a simulated clock, faults and
+power cuts included (`tests/sim_supervisor300.py`). Phase A's 561 runs need 1,122 CPU-hours; 792 of them belong to the
+396 runs of the variants that existed on 21 December, which were started on the server that day and are kept.
 
 ## 6. Outcomes and tests, fixed in advance
 
 A score is the ESA score of a stored submission (the negative of the hypervolume of at most 20 points; lower is
 better). On an instance and level, a method *wins* when its score is strictly lower than every other method's;
 equal best scores are ties and count as a win for nobody in the tests below. A method without a valid ordering at a
-level ranks last. The "other methods" are the nine of the OLA 2027 study; the controls are never among them.
+level ranks last. The "other methods" are the nine of the OLA 2027 study; the controls are never among them. The
+outcomes and tests of this section, down to the certified ceilings, are computed by `thesis300/analyze300.py`, which is
+part of the frozen commit: the analysis was written before any result was seen.
 
 **Primary outcome.** At 4 hours, where all ten methods have a level: the number of test instances, out of 300, on
 which SpikeTorso wins. It is reported with the per-family counts, with the exact one-sided sign test of SpikeTorso
 against the best of the other nine on each instance (ties dropped and reported), and with the median and the range of
-SpikeTorso's relative lead over that best other method.
+SpikeTorso's relative lead over that best other method. If the campaign ends before cuda-torso has had its 4 GPU-hours
+on every test instance, the highest level it has on an instance stands in for the missing one, an instance on which it
+has none is compared without it, and the count over the instances where all ten methods have 4 hours is reported next to
+it.
 
-**Secondary outcomes.** The same at 1, 2 and 8 hours (at 8 hours against the eight CPU methods); the mean rank of
-every method at every level; the Wilcoxon signed-rank test on the relative leads; the same per family. All secondary
-tests are corrected together by Holm's method; a result is called significant at a corrected p below 0.05.
+**Secondary outcomes.** The same at 1, 2 and 8 hours (at 8 hours against the eight CPU methods); the mean rank of every
+method at every level (a rank is one plus the number of methods that are strictly better); the Wilcoxon signed-rank test
+on the relative leads; the same per family. All secondary tests are corrected together by Holm's method; a result is
+called significant at a corrected p below 0.05.
 
-**What the learning adds (phases A, B, P and H).** At every level: SpikeTorso against the learning control `rgx`, per
-family (S, M, L, PACE, hard): wins, ties and losses, the exact one-sided sign test (in the Holm family of the secondary
-tests), and the median relative difference. And `rgx` against the best of the other nine (what the readout gives with
-no learning at all). `results/table_learning.csv` and the status page. The development result is the expectation:
-SpikeTorso far ahead of the control on the small and medium families, and ahead on the large family by a margin of the
-size of the spread between seeds (`METHOD.md` section 6.4). A family where SpikeTorso does not beat the control is reported as one where the readout, not the
-learning, carries the result.
+**What the learning adds (phases A, B, P and H).** At every level: SpikeTorso against the learning control, per family
+(S, M, L, PACE, hard): wins, ties and losses, the exact one-sided sign test (in the Holm family of the secondary
+tests), and the median relative difference. And the control against the best of the other nine (what the readout gives
+with no learning at all). `results/table_learning.csv` and the status page. The control reads its orderings exactly as
+SpikeTorso does. The development result is the expectation: SpikeTorso far ahead on the small and medium families; on
+the large family ahead or behind by a margin of the size of the spread between seeds (`METHOD.md` section 6.4). A
+family where SpikeTorso does not beat the control is reported as one where the readout, not the learning, carries the
+result.
 
 **Where a lead comes from.** For every instance and level, SpikeTorso's lead over the best other method split into the
 endpoint's box ((n - w)n changes with the endpoint width w) and the staircase (`results/table_parts.csv`), with the
@@ -209,23 +242,23 @@ Ties are expected (several methods can reach the same front on easy graphs); the
 **Ablations (phase C).** For each variant and family, at 4 hours: on how many of the 30 instances the full method is
 better, equal, worse; the exact two-sided sign test and the Wilcoxon signed-rank test on the relative differences;
 the median relative difference. The same at 1 hour describes the early behaviour. A part of the method is said to
-*help* in a family when the full method is better with a Holm-corrected p below 0.05 (33 tests per level: eleven
-variants, three families), to *hurt* when the variant is better by the same criterion, and otherwise *not to make a
-measurable difference*. For `gbs-trees` and `gbs-rest` the direction is reversed: the added part helps when the variant
-is better. For `gbs-local` a measurable loss is what strictly local computation costs. The thesis states whichever of
-the three the data give, for every part. For `gbs-w8` the same tests say whether 8-bit synapses cost SpikeTorso
-anything measurable, and the median relative difference says how much.
+*help* in a family when the full method is better with a Holm-corrected p of the sign test below 0.05 (36 tests per
+level: twelve variants, three families), to *hurt* when the variant is better by the same criterion, and otherwise *not to make a
+measurable difference*. Where a variant adds a part (`spk-trees`, and `spk-star` or `spk-rest` if they exist) the
+direction is reversed. The variant with the other set of inputs says what strictly local computation costs or gains.
+The thesis states whichever of the three the data give, for every part. For `spk-w8` the same tests say whether 8-bit
+synapses cost SpikeTorso anything measurable, and the median relative difference says how much.
 
-**The readout (phase R and the stored submissions).** At 4 hours on the 90 instances: SpikeTorso against `ne1x` and
-`ne2x` (does the network still win when the earlier methods have the same readout: wins, sign test, median relative
-lead), and `ne1x` against NE-1, `ne2x` against NE-2 (what the readout alone is worth). `extract_control.py` gives the
+**The readout (phase R and the stored submissions).** At 4 hours on the 90 instances: SpikeTorso against NE-1 and
+NE-2 with the readout (does the network still win when the earlier methods have the same readout: wins, sign test,
+median relative lead), and each of the two with the readout against itself without (what the readout alone is worth). `extract_control.py` gives the
 same comparison for every method from its stored submissions at every level of phases B and P. The main tables are
 not changed by either control: they compare the methods as they are.
 
 **The start anchor (every SpikeTorso run).** Before it has learned anything, SpikeTorso holds its starting
-orderings (min-degree with random ties, the clique-quota constructions, the two classical rules as networks), each
-banked with the readout; the "init" row of its anytime curve records that score, and the same row of `gbs-noextract`
-records it without the readout. For every instance of phases B, P and H: whether the start alone beats the best other
+orderings (the classical rules as networks and, unless the strictly local configuration is picked, the structure-aware
+portfolio), each banked with the readout; the "init" row of its anytime curve records that score, and the same row of
+`spk-noextract` records it without the readout. For every instance of phases B, P and H: whether the start alone beats the best other
 method at each level (`results/table_start.csv`, counted per family on the status page). The thesis does not credit
 the network with a win the start alone already has.
 
@@ -240,28 +273,28 @@ entry of the ESA board and the best score of the OLA 2027 campaign, whose budget
 (`results/official_time.csv`). The board's own entries came from unknown hardware and run times, so the board is
 compared by score only.
 
-**Seeds (phases D and G).** For SpikeTorso, NE-1 and NE-2 on the 90 instances: the spread of the two seeds' scores,
-and whether the worse seed of SpikeTorso still beats the better seed of NE-1 and of NE-2. For SpikeTorso on all 300
+**Seeds (phases D and G).** For SpikeTorso, NE-1 and NE-2 on the 90 instances, at 4 hours and at 8 if phase D8 is
+complete: the spread of the two seeds' scores, and whether the worse seed of SpikeTorso still beats the better seed of
+NE-1 and of NE-2. For SpikeTorso on all 300
 instances at 1 and 2 hours (three seeds): on how many instances every seed of SpikeTorso is better than the best of
-the other nine methods at the same level, and at their 8-hour level.
+the other nine methods at the same level, at their 4-hour level, and at their 8-hour level if phase B8 is complete.
 
 **ESA instances.** SpikeTorso's score on each of the three, at 718.5 CPU-hours (the final budget of the OLA 2027
 official runs, which ended on 15 November 2026) and at the end, against the ESA leaderboard's top entry as recorded
 in `leaderboard-references/esa_leaderboard.csv`, checked again on the day the results are written, and against the
 nine methods' final OLA 2027 results. These are three single runs and are reported as such.
 
-**Frozen networks (phase Z).** The networks in `thesis300/frozen/` were exported on 20 December 2026 from three-minute
-SpikeTorso runs (seed 1) on the three ESA instances; their SHA-256 are in `thesis300/frozen/SHA256SUMS`, and
-`zeroshot300.py` refuses a file whose hash differs. Each test instance is decoded with the set of its family, each PACE
-instance with all three sets, with no learning, in three readings, each read by torso extraction and re-scored by the
-engine: *local*, the primary reading (every weight on an input that is not the neuron's own measurement cut to zero,
-one rollout per network); *control*, as many rollouts of randomised min-fill and min-degree; and *full*, the networks
-as learned, at the family's target widths (the reading registered on 21 December). Reported per family (S, M, L, PACE,
-hard): local against control, wins and losses with the exact two-sided sign test (a Holm family of five tests of its
-own); local against SpikeTorso's start anchor, against the best of the other nine at 1 and 8 hours and against
-SpikeTorso at 1 hour; the CPU time. On the PACE family also the endpoints against the exact treewidth. The development
-results (`METHOD.md` section 6.8) are the expectation: local well ahead of the control on the synthetic small and
-medium families and on real graphs of treewidth above 30, behind it on sparse real graphs of small treewidth.
+**Frozen networks (phase Z).** The networks in `thesis300/frozen/` were exported on 23 December 2026 from three-minute
+runs (seed 1) of the strictly local configuration on the three ESA instances: the weights of the final per-width
+specialists, eight numbers each, without their thresholds, equal ones kept once. Their SHA-256 are in
+`thesis300/frozen/SHA256SUMS`, and `zeroshot300.py` refuses a file whose hash differs. Each test instance is decoded
+with the set of its family, each PACE instance with all three sets, with no learning, in two readings, each read by
+torso extraction with stars at every width and re-scored by the engine: *local*, one rollout per network; and
+*control*, as many rollouts of randomised min-fill and min-degree. Reported per family (S, M, L, PACE, hard): local
+against control, wins and losses with the exact two-sided sign test (a Holm family of five tests of its own); local
+against SpikeTorso's start anchor, against the best of the other nine at 1 and 4 hours and against SpikeTorso at 1
+hour; the CPU time. On the PACE family also the endpoints against the exact treewidth. The development results
+(`METHOD.md` section 6.8) are the expectation.
 
 **Reference solvers (phase K).** For every test instance: each solver's endpoint, its score at the end and with the
 readout, against SpikeTorso's 1-hour level: wins of SpikeTorso against each solver per family, with the exact one-sided
@@ -277,9 +310,10 @@ each score is proved; they are not a test.
 **Neuromorphic audit.** On the first ten test instances of each family, three networks of SpikeTorso's final
 checkpoint (the specialists of the smallest, a middle and the largest width) are decoded by the relay decoder
 (`campaign/relay_snn.py`) next to the engine's decoder; the orderings must be identical (a difference is an alert, as
-in section 7), and the event counts of the three protocols of `METHOD.md` section 4.1 are reported per family. After
-the campaign, the first frozen network of each family is run spike by spike in Brian2 on S001, S002, M001 and M002
-(`thesis300/snn/spiking_elimination.py --instance`), and its firing order must equal the decoder's.
+in section 7), and the event counts of the three protocols of `METHOD.md` section 4.1 are reported per family
+(`thesis300/audit300.py`). After the campaign, the first frozen network of the small and of the medium family is run
+spike by spike in Brian2 on S001, S002, M001 and M002 (`thesis300/snn/spiking_elimination.py --instance`), and its
+firing order must equal the decoder's. What is computed once at the end is one program, `thesis300/finish300.sh`.
 
 "Win on every instance" is the aim the tables are read against. The protocol does not assume it: all rows are
 reported at every complete level, including every instance on which SpikeTorso does not win.
@@ -295,27 +329,25 @@ explained.
 
 ## 8. What is allowed when
 
-Before the unlock: anything, on development instances. Phase A decides the default configuration by a rule fixed
-here, so that the choice of the method's parts follows the results and nothing else. At 2 hours on the 33 development
-instances (`thesis300/phase_a_rule.py` applies it to `results/table_dev.csv` and writes `state/phase_a_rule.json`;
-`unlock_test.sh` refuses to unlock without that file):
+Before the campaign starts: anything, on development instances. From its start to its end no person decides anything.
 
-- boosted trees are switched on in the default if `gbs-trees` is better than SpikeTorso on at least 23 instances
-  (exact one-sided sign test, p = 0.018) and its median relative difference is not negative in any of the three
-  families; restarts (`gbs-rest`) by the same rule;
-- strictly local inputs replace all inputs in the default if `gbs-local` meets the same rule;
-- a part of the method (plasticity, growth, polishing, the spike-timing inputs) is switched off in the default if
-  its ablation is better than SpikeTorso by the same rule; if `gbs-linear` (plasticity, growth and polishing all off)
-  meets the rule, it becomes the default instead, and the three parts are then reported as added to it;
-- otherwise the default stays as it is. `gbs-w8` is a hardware constraint, not a part: whatever phase A shows,
-  it does not change the default. The variants without the readout and without the fill inputs are reported only.
+**The selection.** When phase A is complete, `thesis300/select300.py` compares the three candidates of section 3 at
+their 2-hour level. On each of the 33 development instances it ranks them by the score of their stored submission,
+recomputed by the engine (tied scores share their mean rank, a run without a valid ordering ranks last). The candidate
+with the lowest mean rank over the 33 instances is SpikeTorso on the test set; an exact tie goes to the one listed
+first. The learning control is chosen between `rgx` and `rgxs` in the same way. The choice, the ranks and the median
+differences per family are written once to `state/selection.json` and never changed; every table and `STATUS.txt` name
+the choice. A choice by rank says which configuration goes to the test set, not that it is significantly better than
+the others; how good it is, and what its parts contribute, is what the test set is for.
 
-With eight candidates, the chance that at least one meets the rule by luck when none is better is at most 14 per
-cent. The choice and the phase-A numbers behind it are recorded in `DEVIATIONS.md`, and the configuration that is
-frozen is the one called SpikeTorso in every test-set table; the learning control keeps its own default. After the
-unlock: no change to the code or to `config300.py` in the campaign's clone. A crash that needs a code change is
-handled by stopping the campaign, recording the change in `DEVIATIONS.md`, and re-running from the start every run the
-change can affect.
+**The unlock.** Right after the selection `thesis300/unlock_test.sh` checks the 391 test instances against their
+manifests and that the working tree is exactly its commit, records the commit, the selection and the versions of the
+libraries in `state/TEST_UNLOCKED`, and the test phases begin. If a check fails, nothing is unlocked and the status page
+says why.
+
+After the unlock: no change to the code or to `config300.py` in the campaign's clone. A failure that needs a code
+change is handled by stopping the campaign, recording the change in `DEVIATIONS.md`, and re-running from the start every
+run the change can affect.
 
 ## 9. Amendments before the unlock
 
@@ -358,3 +390,31 @@ instance, `state/TEST_UNLOCKED` does not exist, and no phase-A score had been lo
 None of these changes the main table, the primary outcome, the nine methods or their budgets. The default
 configuration of SpikeTorso is unchanged: with the new options off it gives the same run, step for step, as on 21
 December (checked on synth-4 and synth-6 over 60 steps), so the phase-A runs already made stay valid.
+
+23 December 2026, after the final check before the campaign (`REVIEW.md`, section 7). No method has run on a test
+instance, `state/TEST_UNLOCKED` does not exist, and no phase-A score has been looked at.
+
+12. The rule of section 8 is new. The rule of 22 December could only switch single parts of the default; since then
+    the readout with stars of parts was built into the engine and tested in the search, and at three minutes on the
+    development set two results changed the picture (`METHOD.md`, section 6.11): with stars the learning
+    control gains thousands of points on the medium and large families, and the strictly local network with stars and
+    restarts did at least as well there as the configuration of 21 November with its 22 inputs (better on 8 of 14
+    instances) and beat the stronger control on 12 of 13. So
+    phase A now compares three complete configurations, and both versions of the control, and a program picks. The
+    variants `gbs-rest` and `gbs-star` alone are not candidates; phase C measures both parts on the picked
+    configuration.
+13. The selection and the unlock are automatic, so that no result can influence a decision after the campaign starts.
+14. The phases are reordered by importance: every test phase reaches 4 hours, the level of the primary outcome, before
+    any run goes on to 8 hours (phases B8 and D8 are the 8-hour levels of phases B and D). Phase K is run by the
+    supervisor. The GPU finishes the 300 test instances before the PACE family. The levels, instances, seeds and
+    budgets are the same; phase E ran before the unlock and now runs last.
+15. What happens to a run that keeps failing is fixed (section 4), and what stands in for a missing GPU level (section
+    6). Before, one run that always crashes would have kept its phase, and every phase after it, from ending.
+16. Phase C has twelve variants instead of eleven: the stars are a part of their own.
+17. The neuromorphic audit of 21 December gets its program (`audit300.py`), and everything that is computed once after
+    the last run gets one (`finish300.sh`), so that nothing is left to be decided at the end either.
+
+The nine methods, their parameters and their budgets, the test instances, the primary outcome and its test are
+unchanged, and the analysis is now a program that is frozen with them (`analyze300.py`). The configuration of 21
+November still gives the same run, step for step (checked on three instances, also with 8-bit weights, trees and
+restarts), so the phase-A runs already made stay valid.

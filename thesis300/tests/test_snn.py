@@ -10,14 +10,29 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "snn"))
 
+import numpy as np  # noqa: E402
+import spiking_elimination as se  # noqa: E402
+
+
+def check_probe(names=("small-graph", "synth-1", "synth-4")):
+    """The network's own measurement of the initial fill inputs against the engine's (te_gbs_fill0)."""
+    import gbs_engine as ge
+    import torso_engine as te
+    for name in names:
+        eng = te.Engine(os.path.join(HERE, "..", "..", "data", name + ".gr"))
+        adj = [set(eng.neighbours(v).tolist()) for v in range(eng.n)]
+        fill, steps, spikes = se.probe_fill(adj)
+        want = ge.Decoder(eng, np.zeros((eng.n, 1), dtype=np.float32)).fill0
+        assert np.array_equal(fill, want), name
+        print(f"probe of the initial fill on {name}: equal to the engine's on all {eng.n} vertices, {steps:,} time steps, {spikes:,} spikes delivered")
+
+
+check_probe()
 try:
     import brian2  # noqa: F401
 except ImportError:
     print("SKIP: Brian2 is not installed (python3 -m pip install --user brian2)")
     sys.exit(0)
-
-import numpy as np  # noqa: E402
-import spiking_elimination as se  # noqa: E402
 
 
 def main():

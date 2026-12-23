@@ -22,6 +22,8 @@ synth-1 to synth-30), in a two-core cloud sandbox, with the code of this commit 
 | `devtable_final.csv` | the 33-instance table of METHOD.md section 6.2 |
 | `neuro_counts_final.md`, `probe_logs/` | the probes' output on the final runs |
 | `probe/time_to_target.py` | time to reach the board's entries and the OLA 2027 bests on the ESA instances |
+| `bounds/`, `zeroshot/` | certificates of the per-width bounds; the first frozen networks (21 Dec) |
+| `review1222/`, `review1223/` | the development checks of the two December reviews, each with its own README |
 | `checks/` | the test suites, the smoke tests (every variant on synth-4; stand-ins of the largest and the densest PACE graphs), the CMA-ES stand-in at n = 3,706, the miniature campaign |
 
 None of these files is read by the campaign.

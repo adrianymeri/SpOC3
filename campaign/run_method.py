@@ -94,6 +94,9 @@ def main():
     reg = registry()
     if a.method not in reg:
         raise SystemExit(f"unknown method {a.method}; known: {', '.join(sorted(reg))}")
+    unknown = set(params) - set(reg[a.method].defaults) - set(getattr(reg[a.method], "extra_params", ()))
+    if unknown:                                  # a misspelt parameter must not run as the default
+        raise SystemExit(f"{a.method} has no parameter {', '.join(sorted(unknown))}")
     r = Runner(reg[a.method], a.run_dir, a.instance, seed=a.seed, params=params,
                until_budget=a.until_budget, deadline_epoch=parse_deadline(a.deadline), quiet=a.quiet)
     reason = r.run()

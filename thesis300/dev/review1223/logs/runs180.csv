@@ -1,0 +1,60 @@
+instance,family,variant,what,score,budget_s,endpoint_width,evaluations
+large-graph,large,slr3,"stars, restarts, strictly local, its own start",-5502139,180.7,499,56827
+medium-graph,medium,rgxstar,control with stars (rgxs),-1735793,180.0,250,39920
+medium-graph,medium,slr3,"stars, restarts, strictly local, its own start",-1743672,180.0,235,313499
+medium-graph,medium,star,with stars,-1744105,180.2,232,235933
+small-graph,small,slr3,"stars, restarts, strictly local, its own start",-1829816,180.0,15,763047
+synth-1,small,rgxstar,control with stars (rgxs),-1824588,180.0,14,154366
+synth-1,small,slr2,"stars, restarts, strictly local inputs",-1828606,180.0,10,1573877
+synth-1,small,slr3,"stars, restarts, strictly local, its own start",-1828624,180.1,10,1692608
+synth-1,small,star,with stars,-1828679,180.3,10,360574
+synth-1,small,starlocalrest,"stars, restarts, strictly local inputs (first code)",-1828606,180.0,10,1408626
+synth-1,small,starrest,with stars and restarts,-1828684,180.0,10,548126
+synth-18,medium,rgxstar,control with stars (rgxs),-1671186,180.0,303,20684
+synth-18,medium,slr2,"stars, restarts, strictly local inputs",-1680204,180.2,291,242046
+synth-18,medium,slr3,"stars, restarts, strictly local, its own start",-1681641,180.0,288,175596
+synth-18,medium,star,with stars,-1671870,180.2,307,114088
+synth-18,medium,starlocalrest,"stars, restarts, strictly local inputs (first code)",-1681633,180.0,287,299844
+synth-18,medium,starrest,with stars and restarts,-1674768,180.1,303,89105
+synth-19,medium,slr3,"stars, restarts, strictly local, its own start",-1688973,180.0,279,270144
+synth-2,small,slr3,"stars, restarts, strictly local, its own start",-1828595,180.0,10,2428208
+synth-20,medium,slr3,"stars, restarts, strictly local, its own start",-1674188,180.0,303,235490
+synth-23,large,rgxstar,control with stars (rgxs),-5450480,180.2,499,11494
+synth-23,large,slr3,"stars, restarts, strictly local, its own start",-5451122,181.1,499,66372
+synth-23,large,star,with stars,-5455187,180.3,499,87045
+synth-23,large,starrest,with stars and restarts,-5452839,180.1,499,102633
+synth-24,large,rgxstar,control with stars (rgxs),-5453625,180.1,499,9104
+synth-24,large,slr3,"stars, restarts, strictly local, its own start",-5454840,180.1,499,50104
+synth-24,large,star,with stars,-5459344,180.1,499,79912
+synth-24,large,starrest,with stars and restarts,-5459645,180.1,499,111476
+synth-25,large,rgxstar,control with stars (rgxs),-5455045,180.1,499,11425
+synth-25,large,slr3,"stars, restarts, strictly local, its own start",-5456486,180.4,499,55675
+synth-25,large,star,with stars,-5453230,180.1,499,108432
+synth-25,large,starrest,with stars and restarts,-5454382,180.3,499,54691
+synth-26,large,rgxstar,control with stars (rgxs),-5460203,180.2,499,8480
+synth-26,large,slr2,"stars, restarts, strictly local inputs",-5462673,180.0,499,62625
+synth-26,large,slr3,"stars, restarts, strictly local, its own start",-5463003,180.1,499,66819
+synth-26,large,star,with stars,-5459279,180.1,499,100605
+synth-26,large,starlocalrest,"stars, restarts, strictly local inputs (first code)",-5461910,180.3,499,67285
+synth-26,large,starrest,with stars and restarts,-5460285,180.2,499,37115
+synth-27,large,rgxstar,control with stars (rgxs),-5458048,180.0,499,10021
+synth-27,large,slr3,"stars, restarts, strictly local, its own start",-5459326,180.1,499,98897
+synth-4,medium,rgxstar,control with stars (rgxs),-1675663,180.0,298,21232
+synth-4,medium,slr2,"stars, restarts, strictly local inputs",-1684349,180.1,285,213644
+synth-4,medium,slr3,"stars, restarts, strictly local, its own start",-1680792,180.1,295,308055
+synth-4,medium,star,with stars,-1676684,180.1,302,719467
+synth-4,medium,starlocalrest,"stars, restarts, strictly local inputs (first code)",-1685353,180.1,285,331011
+synth-4,medium,starrest,with stars and restarts,-1676756,180.1,302,263564
+synth-5,medium,rgxstar,control with stars (rgxs),-1677605,180.0,297,26393
+synth-5,medium,slr3,"stars, restarts, strictly local, its own start",-1679492,180.1,297,123440
+synth-6,large,rgxstar,control with stars (rgxs),-5450724,180.1,499,8577
+synth-6,large,slr2,"stars, restarts, strictly local inputs",-5450360,180.3,499,38727
+synth-6,large,slr3,"stars, restarts, strictly local, its own start",-5450379,180.2,499,56338
+synth-6,large,star,with stars,-5448986,180.7,499,75901
+synth-6,large,starlocalrest,"stars, restarts, strictly local inputs (first code)",-5449922,180.1,499,58832
+synth-6,large,starrest,with stars and restarts,-5449691,180.2,499,50587
+synth-7,large,rgxstar,control with stars (rgxs),-5458479,180.0,499,10876
+synth-7,large,slr3,"stars, restarts, strictly local, its own start",-5459224,180.2,499,72969
+synth-9,small,rgxstar,control with stars (rgxs),-1824777,180.0,14,132130
+synth-9,small,slr3,"stars, restarts, strictly local, its own start",-1828741,180.1,10,880142
+synth-9,small,starlocalrest,"stars, restarts, strictly local inputs (first code)",-1828736,180.0,10,1418266

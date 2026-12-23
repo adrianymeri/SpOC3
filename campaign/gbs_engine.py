@@ -63,6 +63,10 @@ lib.te_gbs_arch_best.restype = None
 lib.te_gbs_arch_best.argtypes = [_vp, _i32]
 lib.te_gbs_torso_at.restype = _int
 lib.te_gbs_torso_at.argtypes = [_vp, _i32, _i32, _int, _i32]
+lib.te_gbs_read.restype = _int
+lib.te_gbs_read.argtypes = [_vp, _i32, _i32, _vp, _int, _vp, _vp, _vp, _vp, _int, _vp]
+lib.te_gbs_read_at.restype = _int
+lib.te_gbs_read_at.argtypes = [_vp, _i32, _i32, _int, _i32]
 
 FP = 16777216.0          # leaves are summed as integers in units of 2^-24 (engine: GBS_FP)
 
@@ -226,31 +230,43 @@ class Decoder:
         lib.te_gbs_arch_best(arch.a, self._bt)
         return self._bt
 
-    def torso_at(self, perm, deg, w):
+    def torso_at(self, perm, deg, w, star=False):
         """The ordering behind the readout's claim for width w: (head size, ordering), or (n, None) when the
         decomposition holds no torso for w. Its suffix reaches w by the proposition; its head has to be
-        evaluated for the cap."""
+        evaluated for the cap. star: the full readout (stars of parts as well as single parts)."""
         out = np.zeros(self.n, dtype=np.int32)
-        t = int(lib.te_gbs_torso_at(self.eng.g, te.as_perm(perm), te.as_perm(deg), int(w), out))
+        f = lib.te_gbs_read_at if star else lib.te_gbs_torso_at
+        t = int(f(self.eng.g, te.as_perm(perm), te.as_perm(deg), int(w), out))
         return (t, out) if t < self.n else (self.n, None)
 
-    def torsos(self, perm, deg, best_t=None, kmax=8):
+    def torsos(self, perm, deg, best_t=None, kmax=8, widths=None):
         """Torso extraction (engine/gbs_engine.c): the torsos the ordering's tree decomposition holds.
         Returns (orderings, tstar): tstar[w] is the smallest head for width w anywhere in the
         decomposition; orderings is a list of (perm, width, head size) for up to kmax of its torsos
-        that beat best_t at some width (none when best_t is None)."""
+        that beat best_t at some width (none when best_t is None). widths (ascending int32, or None):
+        read stars of parts at these widths too (te_gbs_read), up to kmax more orderings."""
         tstar = np.zeros(te.MAX_TW + 1, dtype=np.int32)
         perm, deg = te.as_perm(perm), te.as_perm(deg)
+        nw = 0 if widths is None else len(widths)
+        ws = np.ascontiguousarray(widths, dtype=np.int32) if nw else None
         if best_t is None or kmax <= 0:
-            lib.te_gbs_torsos(self.eng.g, perm, deg, None, 0, None, None, None, tstar.ctypes.data)
+            if nw:
+                lib.te_gbs_read(self.eng.g, perm, deg, None, 0, None, None, None, tstar.ctypes.data, nw, ws.ctypes.data)
+            else:
+                lib.te_gbs_torsos(self.eng.g, perm, deg, None, 0, None, None, None, tstar.ctypes.data)
             return [], tstar
-        if self._xp.shape[0] < kmax:
-            self._xp = np.zeros((kmax, self.n), dtype=np.int32)
-            self._xw = np.zeros(kmax, dtype=np.int32)
-            self._xt = np.zeros(kmax, dtype=np.int32)
+        room = 2 * kmax if nw else kmax
+        if self._xp.shape[0] < room:
+            self._xp = np.zeros((room, self.n), dtype=np.int32)
+            self._xw = np.zeros(room, dtype=np.int32)
+            self._xt = np.zeros(room, dtype=np.int32)
         bt = np.ascontiguousarray(best_t, dtype=np.int32)
-        k = lib.te_gbs_torsos(self.eng.g, perm, deg, bt.ctypes.data, int(kmax), self._xp.ctypes.data,
-                              self._xw.ctypes.data, self._xt.ctypes.data, tstar.ctypes.data)
+        if nw:
+            k = lib.te_gbs_read(self.eng.g, perm, deg, bt.ctypes.data, int(kmax), self._xp.ctypes.data,
+                                self._xw.ctypes.data, self._xt.ctypes.data, tstar.ctypes.data, nw, ws.ctypes.data)
+        else:
+            k = lib.te_gbs_torsos(self.eng.g, perm, deg, bt.ctypes.data, int(kmax), self._xp.ctypes.data,
+                                  self._xw.ctypes.data, self._xt.ctypes.data, tstar.ctypes.data)
         return [(self._xp[j].copy(), int(self._xw[j]), int(self._xt[j])) for j in range(k)], tstar
 
     def stats(self):

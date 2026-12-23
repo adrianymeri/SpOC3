@@ -9,12 +9,15 @@ is 86 to 99.96 per cent of the score); they do not know the bi-objective score, 
 of them.
 
 Phase K of the campaign (PROTOCOL.md): both solvers on every test instance, 1 CPU-hour each (PACE 2017 gave them 30
-minutes; an hour matches every method's first level), once the supervisor's CPU phases are complete, on the cores they
-have freed.
+minutes; an hour matches every method's first level). The supervisor runs it like any other phase, one job per core,
+once thesis300/install_ref.sh has built the solvers. A job cannot be checkpointed: one that is interrupted starts again.
 
     thesis300/install_ref.sh                              once: fetch and build the two solvers at fixed commits
-    python3 thesis300/pace_ref.py --all                   phase K; resumable; results/reference/<instance>.<solver>.json
-    python3 thesis300/pace_ref.py --solver fc --seconds 180 --out <dir> synth-1 ...          named instances
+    python3 thesis300/pace_ref.py --job <run dir> --solver fc --seconds 3600 S001             what the supervisor runs
+    python3 thesis300/pace_ref.py --solver fc --seconds 180 --out <dir> synth-1 ...          named instances by hand
+
+A result is results/reference/<instance>.<solver>.json; the two submissions behind its scores are kept in the run
+folder (end.json, readout.json) in the format of every other stored submission and re-scored by aggregate300.py.
 """
 from __future__ import annotations
 
@@ -38,7 +41,7 @@ import gbs_engine as ge  # noqa: E402
 import config300 as C  # noqa: E402
 
 
-REF = os.path.join(HERE, "ref")
+REF = C.REFERENCE
 BIN = {"fc": os.path.join(REF, "flow_cutter_pace17"), "tamaki": os.path.join(REF, "tamaki")}
 JAVA = next((j for j in (os.path.join(REF, "jdk", "bin", "java"),) if os.path.exists(j)), "java")
 
@@ -58,12 +61,13 @@ def write_pace(eng, path):
             f.write(f"{a - lo + 1} {b - lo + 1}\n")
 
 
-def solve(solver, binary, gr, seconds, seed):
-    """Run the solver for `seconds` CPU-seconds on this core; SIGTERM makes it print its best decomposition."""
+def solve(solver, binary, gr, seconds, seed, beat=None):
+    """Run the solver for `seconds` CPU-seconds on this core; SIGTERM makes it print its best decomposition.
+    beat() is called every few seconds while it runs."""
     if solver == "fc":
         cmd = [binary, "-s", str(seed)]
     else:
-        cmd = [JAVA, "-XX:ActiveProcessorCount=1", "-XX:+UseSerialGC", "-Xmx2500m", "-Xss512m", "-cp", binary,
+        cmd = [JAVA, "-XX:ActiveProcessorCount=1", "-XX:+UseSerialGC", "-Xmx2000m", "-Xss512m", "-cp", binary,
                "tw.heuristic.MainDecomposer", "-s", str(seed)]
     p = subprocess.Popen(cmd, stdin=open(gr), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     stat = f"/proc/{p.pid}/stat"
@@ -72,7 +76,16 @@ def solve(solver, binary, gr, seconds, seed):
     out = []
     th = threading.Thread(target=lambda: out.append(p.stdout.read()))
     th.start()
+
+    def stop(*_):                              # the supervisor stops the job: take the solver along, leave no result
+        p.kill()
+        os._exit(1)
+    signal.signal(signal.SIGTERM, stop)
+    last = 0.0
     while p.poll() is None:
+        if beat is not None and time.time() - last > 5:
+            beat()
+            last = time.time()
         try:
             f = open(stat).read().rsplit(")", 1)[1].split()
             if (int(f[11]) + int(f[12])) / tick >= seconds:
@@ -128,7 +141,15 @@ def orderings(bags, tree, n):
         yield np.array(order, dtype=np.int32)
 
 
-def run(name, a):
+def submission(eng, arch):
+    return {"score": arch.score(), "decisionVector": arch.decision_vectors()}
+
+
+def run(name, a, rd=None):
+    """rd: the run folder of a phase-K job (heartbeat, status and the submissions go there)."""
+    def beat():
+        with open(os.path.join(rd, "heartbeat"), "w") as f:
+            f.write(f"{time.time():.0f} {os.getpid()}\n")
     eng = te.Engine(C.instance_path(name))
     eng.path = C.instance_path(name)
     S = structure.load(eng)
@@ -137,69 +158,49 @@ def run(name, a):
     write_pace(eng, gr)
     t0 = time.time()
     r0 = resource.getrusage(resource.RUSAGE_CHILDREN)
-    txt = solve(a.solver, a.bin or BIN[a.solver], gr, a.seconds, a.seed)
+    txt = solve(a.solver, a.bin or BIN[a.solver], gr, a.seconds, a.seed, beat if rd else None)
     r1 = resource.getrusage(resource.RUSAGE_CHILDREN)
     cpu = (r1.ru_utime + r1.ru_stime) - (r0.ru_utime + r0.ru_stime)
     width, bags, tree = parse_td(txt, eng.n)
     if width is None:
-        print(json.dumps({"instance": name, "solver": a.solver, "error": "no decomposition"}), flush=True)
-        return
+        raise SystemExit(f"{name}: {a.solver} printed no decomposition in {cpu:.0f} CPU-seconds")
     plain, full, ends = te.Archive(eng.n), te.Archive(eng.n), []
+    # the readout is the frozen configuration's: with stars of parts at every width if that one reads them
+    ws = np.arange(te.MAX_TW + 1, dtype=np.int32) if C.SPK.get("star") else None
     for perm in orderings(bags, tree, eng.n):
         deg, _ = eng.eval(perm, abort_cap=False)
         ends.append(int(deg.max()))
         plain.eval_add(eng, perm)
         full.eval_add(eng, perm)
         if (deg <= te.MAX_TW).all():
-            cands, _ = dec.torsos(perm, deg, dec.arch_best(full), 64)
+            cands, _ = dec.torsos(perm, deg, dec.arch_best(full), 64, ws)
             for q, w, t in cands:
                 full.eval_add(eng, q)
     res = {"instance": name, "solver": a.solver, "seconds": a.seconds, "seed": a.seed, "cpu_s": round(cpu, 1),
            "wall_s": round(time.time() - t0, 1), "td_width": width, "endpoint": min(ends),
-           "score_end": plain.score(), "score_readout": full.score()}
-    with open(os.path.join(a.out, f"{name}.{a.solver}.json"), "w") as f:
-        json.dump(res, f)
+           "score_end": plain.score(), "score_readout": full.score(), "stars": ws is not None}
+    if rd:
+        for tag, arch in (("end", plain), ("readout", full)):
+            write(os.path.join(rd, tag + ".json"), submission(eng, arch))
+    write(os.path.join(a.out, f"{name}.{a.solver}.json"), res)
     os.remove(gr)
+    if rd:                                     # last: the supervisor takes the job as done from here on
+        write(os.path.join(rd, "status.json"), {"state": "slice-done", "budget_s": float(a.seconds), "cpu_s": res["cpu_s"],
+                                                "score": full.score()})
     print(json.dumps(res), flush=True)
 
 
-def phase_k(a):
-    """Both solvers on every test instance, one job per free run core (the three long runs keep theirs)."""
-    import supervisor300 as sv
-    out = os.path.join(C.RESULTS, "reference")
-    os.makedirs(out, exist_ok=True)
-    if not os.path.exists(os.path.join(HERE, "state", "TEST_UNLOCKED")):
-        raise SystemExit("the test set is locked (thesis300/unlock_test.sh)")
-    running = {tuple(k.split("/")) for k in (sv.read_json(os.path.join(C.STATE, "supervisor_status.json"), {}) or {}).get("running", {})}
-    busy = [k for k in running if k not in set(C.LONG_RUNS)]
-    if busy and not a.force:
-        raise SystemExit(f"{len(busy)} campaign runs are active: phase K starts when the supervisor's CPU phases are complete")
-    cpus = [c[0] for c in sv.physical_cores()[C.RESERVED_CORES:]][len(C.LONG_RUNS):]
-    jobs = [(i, s) for i in list(C.TEST_ORDER) + list(C.PACE) + list(C.HARD) for s in ("fc", "tamaki")
-            if not os.path.exists(os.path.join(out, f"{i}.{s}.json"))]
-    print(f"phase K: {len(jobs)} runs of {a.seconds / 3600:g} CPU-hours on {len(cpus)} cores, about "
-          f"{len(jobs) * a.seconds / 3600 / len(cpus) / 24:.1f} days", flush=True)
-    active = {}
-    while jobs or active:
-        for cpu in cpus:
-            p = active.get(cpu)
-            if p is not None and p.poll() is not None:
-                del active[cpu]
-            if cpu not in active and jobs:
-                i, s = jobs.pop(0)
-                log = open(os.path.join(out, f"{i}.{s}.log"), "w")
-                active[cpu] = subprocess.Popen(
-                    [sys.executable, os.path.abspath(__file__), "--solver", s, "--seconds", str(a.seconds), "--seed", str(a.seed),
-                     "--out", out, i], stdout=log, stderr=log, preexec_fn=lambda c=cpu: os.sched_setaffinity(0, {c}))
-        time.sleep(2)
-    done = len([f for f in os.listdir(out) if f.endswith(".json")])
-    print(f"phase K done: {done} results in {out}", flush=True)
+def write(path, obj):
+    with open(path + ".tmp", "w") as f:
+        json.dump(obj, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(path + ".tmp", path)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--all", action="store_true", help="phase K: both solvers on every test instance, 1 CPU-hour each")
-    ap.add_argument("--force", action="store_true", help="with --all: do not wait for the supervisor's phases")
+    ap.add_argument("--job", default="", help="run folder of a phase-K job (the supervisor passes it)")
     ap.add_argument("--solver", choices=("fc", "tamaki"))
     ap.add_argument("--bin", default="")
     ap.add_argument("--seconds", type=float, default=0)
@@ -207,18 +208,17 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("instances", nargs="*")
     a = ap.parse_args()
-    a.seconds = a.seconds or (3600 if a.all else 180)
-    if a.all:
-        phase_k(a)
-        return
+    a.seconds = a.seconds or 180
+    if a.job:
+        a.out = os.path.join(C.RESULTS, "reference")
     if not (a.solver and a.out and a.instances):
-        ap.error("name a solver, an output folder and instances, or use --all")
-    locked = not os.path.exists(os.path.join(HERE, "state", "TEST_UNLOCKED"))
+        ap.error("name a solver, an output folder and instances")
+    locked = not os.path.exists(os.path.join(C.STATE, C.UNLOCK))
     if locked and any(n in C._TEST_SET for n in a.instances):
         raise SystemExit("the test set is locked (thesis300/unlock_test.sh)")
     os.makedirs(a.out, exist_ok=True)
     for name in a.instances:
-        run(name, a)
+        run(name, a, a.job or None)
 
 
 if __name__ == "__main__":

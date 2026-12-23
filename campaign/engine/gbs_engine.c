@@ -713,3 +713,229 @@ int te_gbs_torso_at(const G *g, const int32_t *perm, const int32_t *deg, int w, 
     if (X_bsize[w] <= 0 || X_btop[w] < 0) return n;
     return x_build(g, perm, X_btop[w], X_bwat[w], out);
 }
+
+/* ============================================================ star extraction
+ *
+ * Several connected parts of small bags can share one central set (METHOD.md, Proposition 6). Let U hold at most
+ * w + 1 vertices and v_1 .. v_m be nodes of the elimination tree E with step degree <= w, none an ancestor of
+ * another, with the higher neighbours hn(v_i) inside U and no vertex of U in the subtree of any v_i. Then U
+ * together with the parts P_i (v_i and every descendant reached from it through nodes of step degree <= w) is a
+ * torso of width <= w, reached by the ordering [V - X][P_1 .. P_m][U]. One part with U = hn(v_1) is te_gbs_torsos'
+ * case. Which vertices fill U up to w + 1 is free as long as they lie outside the chosen subtrees, so a star
+ * keeps sum |P_i| + min(w + 1, n - sum |subtree(v_i)|) vertices.
+ *
+ * Choosing the best tops is NP-hard (it contains k-Clique), so y_solve is greedy: parts that cost nothing (hn(v)
+ * already in U) at once, then the part with the most vertices per vertex it adds to U; from two starts, the best
+ * single part and nothing. What it returns is evaluated by the engine like every other ordering. */
+static int Y_n = 0, Y_W = 0;
+static uint64_t *Y_H, *Y_U, *Y_Ub, *Y_alive;
+static int32_t *Y_sub, *Y_start, *Y_nxt, *Y_inv, *Y_S, *Y_cand, *Y_tops, *Y_topsb;
+static uint8_t *Y_hasU, *Y_cov, *Y_chain, *Y_mark;
+
+static void y_scratch(int n, int W) {
+    if (Y_n >= n && Y_W >= W) return;
+    free(Y_H); free(Y_U); free(Y_Ub); free(Y_alive); free(Y_sub); free(Y_start); free(Y_nxt); free(Y_inv);
+    free(Y_S); free(Y_cand); free(Y_tops); free(Y_topsb); free(Y_hasU); free(Y_cov); free(Y_chain); free(Y_mark);
+    if (n < Y_n) n = Y_n;
+    if (W < Y_W) W = Y_W;
+    Y_H = xmalloc((size_t)n * W * 8); Y_U = xmalloc((size_t)W * 8); Y_Ub = xmalloc((size_t)W * 8);
+    Y_alive = xmalloc((size_t)W * 8);
+    Y_sub = xmalloc(sizeof(int32_t) * n); Y_start = xmalloc(sizeof(int32_t) * n);
+    Y_nxt = xmalloc(sizeof(int32_t) * n); Y_inv = xmalloc(sizeof(int32_t) * n);
+    Y_S = xmalloc(sizeof(int32_t) * n); Y_cand = xmalloc(sizeof(int32_t) * n);
+    Y_tops = xmalloc(sizeof(int32_t) * n); Y_topsb = xmalloc(sizeof(int32_t) * n);
+    Y_hasU = xmalloc(n); Y_cov = xmalloc(n); Y_chain = xmalloc(n); Y_mark = xmalloc(n);
+    Y_n = n; Y_W = W;
+}
+
+/* Higher neighbours of every vertex as bitsets, subtree sizes and a preorder of the elimination tree. Uses X_par
+ * (te_gbs_etree) of the same ordering. */
+static void y_prepare(const G *g, const int32_t *perm) {
+    const int n = g->n, W = g->W;
+    y_scratch(n, W);
+    memset(Y_H, 0, (size_t)n * W * 8);
+    memset(Y_sub, 0, sizeof(int32_t) * n);
+    for (int k = 0; k < W; k++) Y_alive[k] = ~0ULL;
+    for (int i = 0; i < n; i++) {
+        const int v = perm[i], p = X_par[v];
+        Y_alive[v >> 6] &= ~(1ULL << (v & 63));
+        uint64_t *h = Y_H + (size_t)v * W;
+        const uint64_t *a = g->adj0 + (size_t)v * W;
+        for (int k = 0; k < W; k++) h[k] = (h[k] | a[k]) & Y_alive[k];
+        Y_sub[v] += 1;
+        if (p >= 0) {
+            uint64_t *hp = Y_H + (size_t)p * W;
+            for (int k = 0; k < W; k++) hp[k] |= h[k];
+            Y_sub[p] += Y_sub[v];
+        }
+    }
+    int cur = 0;
+    for (int i = n - 1; i >= 0; i--) {
+        const int v = perm[i], p = X_par[v];
+        if (p < 0) { Y_start[v] = cur; cur += Y_sub[v]; }
+        else { Y_start[v] = Y_nxt[p]; Y_nxt[p] += Y_sub[v]; }
+        Y_nxt[v] = Y_start[v] + 1;
+        Y_inv[Y_start[v]] = v;
+    }
+}
+
+/* The greedy star for width w. Leaves the chosen tops in Y_topsb (their number in *ntops) and U in Y_Ub; returns
+ * the head size n - |X| (n when no vertex has step degree <= w). */
+static int y_solve(const G *g, const int32_t *perm, int w, int *ntops) {
+    const int n = g->n, W = g->W;
+    int vs = -1, bs = -1, nc = 0;
+    *ntops = 0;
+    memset(Y_S, 0, sizeof(int32_t) * n);
+    for (int i = 0; i < n; i++) {
+        const int v = perm[i];
+        if (X_dv[v] > w) continue;
+        const int s = ++Y_S[v], p = X_par[v];
+        const int inside = p >= 0 && X_dv[p] <= w;
+        if (inside) Y_S[p] += s;
+        /* v with hn(v) = {p} + hn(p) is never better than its parent p while p can still be a top */
+        Y_chain[v] = inside && X_dv[v] == X_dv[p] + 1;
+        if (s + X_dv[v] > bs) { bs = s + X_dv[v]; vs = v; }
+    }
+    if (vs < 0) return n;
+    for (int i = n - 1; i >= 0; i--) if (X_dv[perm[i]] <= w) Y_cand[nc++] = perm[i];     /* ancestors first */
+    int best = -1;
+    for (int start = 0; start < 2; start++) {
+        int nu = 0, nt = 0, ncov = 0;
+        int64_t used = 0;
+        memset(Y_hasU, 0, n); memset(Y_cov, 0, n); memset(Y_U, 0, (size_t)W * 8);
+        int next = start == 0 ? vs : -1;
+        for (;;) {
+            if (next < 0) {
+                const int cap = w + 1 - nu;
+                int bc = 0, bsz = 0, bv = -1;
+                for (int j = 0; j < nc; j++) {
+                    const int v = Y_cand[j];
+                    if (Y_cov[v] | Y_hasU[v]) continue;
+                    if (Y_chain[v]) { const int p = X_par[v]; if (!((Y_U[p >> 6] >> (p & 63)) & 1)) continue; }
+                    const uint64_t *h = Y_H + (size_t)v * W;
+                    int c = 0;
+                    for (int k = 0; k < W; k++) c += __builtin_popcountll(h[k] & ~Y_U[k]);
+                    if (c > cap) continue;
+                    if (c == 0) {                              /* free: U does not change */
+                        for (int s = Y_start[v]; s < Y_start[v] + Y_sub[v]; s++) Y_cov[Y_inv[s]] = 1;
+                        ncov += Y_sub[v]; used += Y_S[v]; Y_tops[nt++] = v;
+                    } else if (bv < 0 || (int64_t)Y_S[v] * bc > (int64_t)bsz * c) { bv = v; bc = c; bsz = Y_S[v]; }
+                }
+                next = bv;
+            }
+            if (next < 0) break;
+            const uint64_t *h = Y_H + (size_t)next * W;
+            for (int k = 0; k < W; k++) {
+                uint64_t x = h[k] & ~Y_U[k];
+                Y_U[k] |= x;
+                while (x) {
+                    int u = (k << 6) + __builtin_ctzll(x);
+                    x &= x - 1;
+                    nu++;
+                    for (; u >= 0 && !Y_hasU[u]; u = X_par[u]) Y_hasU[u] = 1;
+                }
+            }
+            for (int s = Y_start[next]; s < Y_start[next] + Y_sub[next]; s++) Y_cov[Y_inv[s]] = 1;
+            ncov += Y_sub[next]; used += Y_S[next]; Y_tops[nt++] = next;
+            next = -1;
+        }
+        const int room = n - ncov < w + 1 ? n - ncov : w + 1;
+        const int val = (int)used + room;
+        if (val > best) {
+            best = val;
+            *ntops = nt;
+            memcpy(Y_topsb, Y_tops, sizeof(int32_t) * nt);
+            memcpy(Y_Ub, Y_U, (size_t)W * 8);
+        }
+    }
+    return n - best;
+}
+
+/* The ordering [V - X][parts][U] of the star y_solve has just left; returns its head size. */
+static int y_build(const G *g, const int32_t *perm, int w, int ntops, int32_t *out) {
+    const int n = g->n;
+    memset(Y_mark, 0, n);                                  /* 1 part, 2 U and what fills it, 3 below a top but outside its part */
+    memset(Y_cov, 0, n);
+    for (int j = 0; j < ntops; j++) {
+        const int v = Y_topsb[j];
+        Y_mark[v] = 1;
+        for (int s = Y_start[v]; s < Y_start[v] + Y_sub[v]; s++) Y_cov[Y_inv[s]] = 1;
+    }
+    for (int i = n - 1; i >= 0; i--) {
+        const int v = perm[i], p = X_par[v];
+        if (!Y_mark[v] && X_dv[v] <= w && p >= 0 && Y_mark[p] == 1) Y_mark[v] = 1;
+    }
+    int nu = 0;
+    for (int v = 0; v < n; v++) if ((Y_Ub[v >> 6] >> (v & 63)) & 1) { Y_mark[v] = 2; nu++; }
+    for (int i = n - 1; i >= 0 && nu < w + 1; i--) {       /* fill U with the latest free vertices */
+        const int v = perm[i];
+        if (!Y_mark[v] && !Y_cov[v]) { Y_mark[v] = 2; nu++; }
+    }
+    int k = 0;
+    for (int i = 0; i < n; i++) if (!Y_mark[perm[i]]) out[k++] = perm[i];
+    const int head = k;
+    for (int i = 0; i < n; i++) if (Y_mark[perm[i]] == 1) out[k++] = perm[i];
+    for (int i = 0; i < n; i++) if (Y_mark[perm[i]] == 2) out[k++] = perm[i];
+    return head;
+}
+
+/* The full readout of an ordering: te_gbs_torsos for every width, and the greedy star for the nw widths ws
+ * (ascending). tstar is lowered where a star holds more (and, a head that holds for a width holding for every larger
+ * one, at the widths above). Up to kmax stars that beat best_t at their width are written out after te_gbs_torsos'
+ * orderings, largest improvement first; out_* must have room for 2 kmax orderings. Returns the number of orderings. */
+int te_gbs_read(const G *g, const int32_t *perm, const int32_t *deg, const int32_t *best_t, int kmax,
+                int32_t *out_perms, int32_t *out_w, int32_t *out_t, int32_t *tstar, int nw, const int32_t *ws) {
+    int k = te_gbs_torsos(g, perm, deg, best_t, kmax, out_perms, out_w, out_t, tstar);
+    if (nw <= 0) return k;
+    const int n = g->n;
+    int32_t gain[MAX_TW + 1];
+    int nt, run = n, w0 = 0;
+    y_prepare(g, perm);
+    for (int i = 0; i < nw; i++) {
+        const int w = ws[i];
+        gain[i] = 0;
+        if (w < 0 || w > MAX_TW) continue;
+        const int t = y_solve(g, perm, w, &nt);
+        if (tstar && t < tstar[w]) tstar[w] = t;
+        if (best_t) {
+            for (; w0 <= w; w0++) if (best_t[w0] < run) run = best_t[w0];
+            if (t < run) gain[i] = run - t;
+        }
+    }
+    if (tstar) for (int w = 1; w <= MAX_TW; w++) if (tstar[w - 1] < tstar[w]) tstar[w] = tstar[w - 1];
+    if (!best_t || kmax <= 0) return k;
+    for (int j = 0; j < kmax; j++) {
+        int bi = -1;
+        for (int i = 0; i < nw; i++) if (gain[i] > 0 && (bi < 0 || gain[i] > gain[bi])) bi = i;
+        if (bi < 0) break;
+        gain[bi] = 0;
+        y_solve(g, perm, ws[bi], &nt);
+        out_t[k] = y_build(g, perm, ws[bi], nt, out_perms + (size_t)k * n);
+        out_w[k] = ws[bi];
+        k++;
+    }
+    return k;
+}
+
+/* The ordering behind the full readout's claim for width w: the larger of te_gbs_torso_at's torso and the star.
+ * Returns its head size (n, out untouched, when the decomposition holds none). */
+int te_gbs_read_at(const G *g, const int32_t *perm, const int32_t *deg, int w, int32_t *out) {
+    const int t1 = te_gbs_torso_at(g, perm, deg, w, out);
+    if (w < 0 || w > MAX_TW) return t1;
+    int nt;
+    y_prepare(g, perm);
+    const int t2 = y_solve(g, perm, w, &nt);
+    if (t2 >= t1) return t1;
+    return y_build(g, perm, w, nt, out);
+}
+
+/* tests: the higher neighbours of v (1 per vertex in out) as y_prepare computes them, and the tree's subtree sizes */
+void te_gbs_star_debug(const G *g, const int32_t *perm, const int32_t *deg, uint8_t *H, int32_t *sub) {
+    const int n = g->n, W = g->W;
+    te_gbs_torsos(g, perm, deg, NULL, 0, NULL, NULL, NULL, NULL);
+    y_prepare(g, perm);
+    for (int v = 0; v < n; v++) {
+        sub[v] = Y_sub[v];
+        for (int u = 0; u < n; u++) H[(size_t)v * n + u] = (Y_H[(size_t)v * W + (u >> 6)] >> (u & 63)) & 1;
+    }
+}

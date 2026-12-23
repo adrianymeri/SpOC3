@@ -17,8 +17,8 @@ variants ne1x / ne2x (campaign/methods/readout.py).
 
 Output
     results/control.csv        instance, family, variant, level_h, stored score, score with extraction
-    runs/<instance>/<variant>/levels/L<h>h.x.json   the submission with extraction (re-scored like any
-                                                   other by aggregate300.py --verify-all)
+    runs/<instance>/<variant>/levels/L<h>h.x.json   the submission with extraction, every ordering of it
+                                                   evaluated by the campaign engine
 
     python3 thesis300/extract_control.py [--variants ne1,ne2,...] [--levels 1,8] [--instances S001,...]
 
@@ -46,6 +46,8 @@ import torso_engine as te  # noqa: E402
 
 ROUNDS = 5
 PER_ORDERING = 16
+# the readout of the frozen configuration: with stars of parts, at every width, if that one reads them
+WIDTHS = np.arange(te.MAX_TW + 1, dtype=np.int32) if C.SPK.get("star") else None
 
 
 def with_extraction(eng, dec, best):
@@ -75,7 +77,7 @@ def with_extraction(eng, dec, best):
             deg, first = eng.eval(p, abort_cap=False)
             if first >= 0:
                 continue
-            cands, _ = dec.torsos(p, deg, dec.arch_best(arch), PER_ORDERING)
+            cands, _ = dec.torsos(p, deg, dec.arch_best(arch), PER_ORDERING, WIDTHS)
             for q, w, t in cands:
                 arch.eval_add(eng, q)
         if arch.score() == before:
@@ -88,6 +90,7 @@ def main():
     ap.add_argument("--variants", default="")
     ap.add_argument("--levels", default="")
     ap.add_argument("--instances", default="")
+    ap.add_argument("--no-table", action="store_true", help="store the submissions only (several processes, finish300.sh)")
     a = ap.parse_args()
     variants = [v for v in a.variants.split(",") if v] or list(C.TABLE_METHODS)
     levels = [float(x) for x in a.levels.split(",") if x] or None
@@ -128,6 +131,9 @@ def main():
                     json.dump(sub, f)
                 os.replace(tmp, out_path)
                 rows.append([inst, C.FAMILY.get(inst, ""), variant, f"{h:g}", int(stored), int(score)])
+    if a.no_table:
+        print(f"{len(rows)} submissions read: {a.instances}")
+        return
     os.makedirs(C.RESULTS, exist_ok=True)
     path = os.path.join(C.RESULTS, "control.csv")
     with open(path + ".tmp", "w") as f:

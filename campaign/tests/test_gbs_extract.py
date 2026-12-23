@@ -293,13 +293,14 @@ def run_steps(inst, seed, steps, params, ckpt_at=None):
 
 def check_determinism(inst="synth-1", steps=220):
     bad = 0
-    for params in ({}, {"gbdt": True}, {"restart": True},
-                   {"mask": ["static", "twin share alive", "clique quota deficit"]}):
+    local = ["static", "twin share alive", "clique quota deficit"]
+    for tag, params in (("default", {}), ("with trees", {"gbdt": True}), ("with restarts", {"restart": True}),
+                        ("local inputs", {"mask": local}), ("with stars and restarts", {"star": True, "restart": True}),
+                        ("strictly local, stars, restarts, its own start",
+                         {"star": True, "restart": True, "mask": local, "start": "network"})):
         a = run_steps(inst, 3, steps, params)
         b = run_steps(inst, 3, steps, params)
         c = run_steps(inst, 3, steps, params, ckpt_at=steps // 2)
-        tag = ("with trees" if "gbdt" in params else "with restarts" if "restart" in params
-               else "local inputs" if "mask" in params else "default")
         if a != b:
             bad += 1
             print(f"  determinism [{tag}]: two runs with the same seed differ: {a[0]} / {b[0]}")
