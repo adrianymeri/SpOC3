@@ -14,13 +14,27 @@ operators) is untouched and still sees an ordering only at its end.
 
 Only orderings banked from Python pass through here; the engine's local searches bank inside the
 library. NE-1 and NE-2 bank every rollout from Python.
+
+The third control has no method behind the readout at all:
+
+    rgx    restarted greedy rules with the readout: min-fill and min-degree, randomised, one rollout
+           after another (the iterative greedy scheme of Kask, Gelfand, Otten and Dechter, AAAI 2011,
+           who also found min-fill the best rule inside it), every ordering read by the extraction.
+           Nothing is learned and nothing is searched. What the thesis method gains over it is what its
+           learning is worth.
 """
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 import gbs_engine as ge
+import seeding
+import structure
+import torso_engine as te
+from common import Method
 from methods.neuro import ANE, AQDNE
 
 
@@ -66,3 +80,87 @@ class ANEX(Readout, ANE):
 
 class AQDNEX(Readout, AQDNE):
     name = "ne2x"
+
+
+class RestartedGreedy(Method):
+    """Randomised min-fill and min-degree with the readout, from the same start as the thesis method.
+
+    The rules run on the thesis method's own decoder (min-fill on its fill input, an upper bound that is
+    zero exactly for a neighbourhood known to be a clique), so a rollout costs the same. Randomisation is
+    noise on each vertex's priority, redrawn for every rollout; its size decides how good the restarts are
+    (development set, 22 December 2026: a little noise on min-fill beats ties alone, much noise ruins both
+    rules). The control tunes itself: every rule and noise level is an arm, and an arm's share of the
+    rollouts is proportional to the hypervolume it gained per rollout, with a floor.
+    """
+
+    name = "rgx"
+    defaults = {"extract_max": 4, "min_share": 0.05, "credit_window": 4000.0,
+                "arms": [["fill", 1e-4], ["fill", 0.01], ["fill", 0.03], ["fill", 0.1],
+                         ["degree", 1e-4], ["degree", 0.01]]}
+
+    def _setup(self):
+        S = structure.load(self.eng)
+        self.dec = ge.Decoder(self.eng, np.zeros((self.n, 1), dtype=np.float32), S["twin"], S["clique"])
+        ns = self.dec.ns
+        self.rules = []
+        for rule, noise in self.p["arms"]:
+            pol = ge.Policy(ns, 1)
+            if rule == "fill":
+                pol.lw[ns + ge.LIVE_NAMES.index("fill bound")] = -1.0
+                pol.lw[ns + ge.LIVE_NAMES.index("degree")] = -0.01
+            elif rule == "degree":
+                pol.lw[ns + ge.LIVE_NAMES.index("degree")] = -1.0
+            else:
+                raise ValueError(f"unknown rule {rule!r}")
+            self.rules.append((pol, float(noise)))
+
+    def _read(self, perm, deg):
+        self.bank_deg(perm, deg)
+        cands, _ = self.dec.torsos(perm, deg, self.dec.arch_best(self.ctx.arch), self.p["extract_max"])
+        for q, w, t in cands:
+            self.bank(q)
+            self.readouts += 1
+
+    def init(self):
+        self.g = np.random.default_rng(self.ctx.seed)
+        self._setup()
+        self.readouts = 0
+        self.rate = [[0.0, 0.0] for _ in self.rules]         # decayed [hypervolume gained, rollouts]
+        self.pulls = [0 for _ in self.rules]
+        crng = te.Rng(self.ctx.seed * 11 + 5)
+        for perm, deg in seeding.portfolio(self.eng, crng, self.g):
+            self._read(perm, deg)
+
+    def step(self):
+        k = len(self.rules)
+        idle = [a for a in range(k) if self.rate[a][1] <= 0.0]
+        if idle:
+            a = idle[0]
+        else:
+            r = np.array([max(0.0, x[0]) / x[1] for x in self.rate])
+            share = np.full(k, 1.0 / k) if r.sum() <= 0 else r / r.sum()
+            share = np.maximum(share, self.p["min_share"])
+            a = int(self.g.choice(k, p=share / share.sum()))
+        pol, noise = self.rules[a]
+        hv0 = self.ctx.arch.hv()
+        for _ in range(8):
+            perm, deg, bad = self.dec.decode(pol, 0, (noise * self.g.random(self.n)).astype(np.float32))
+            self._read(perm, deg)
+        self.pulls[a] += 1
+        keep = math.exp(-8.0 / self.p["credit_window"])
+        self.rate[a] = [keep * self.rate[a][0] + (self.ctx.arch.hv() - hv0), keep * self.rate[a][1] + 8.0]
+
+    def get_state(self):
+        return {"g": self.g.bit_generator.state, "rate": [list(x) for x in self.rate], "pulls": list(self.pulls),
+                "readouts": self.readouts}
+
+    def set_state(self, d):
+        self.g = np.random.default_rng(0)
+        self.g.bit_generator.state = d["g"]
+        self._setup()
+        self.rate = [list(x) for x in d["rate"]]
+        self.pulls = list(d["pulls"])
+        self.readouts = int(d["readouts"])
+
+    def extra_status(self):
+        return {"readouts": self.readouts, "pulls": list(self.pulls)}

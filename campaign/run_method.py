@@ -51,9 +51,10 @@ def registry():
     except ImportError:
         pass
     try:
-        from methods.readout import ANEX, AQDNEX
+        from methods.readout import ANEX, AQDNEX, RestartedGreedy
         reg[ANEX.name] = ANEX
         reg[AQDNEX.name] = AQDNEX
+        reg[RestartedGreedy.name] = RestartedGreedy
     except ImportError:
         pass
     return reg

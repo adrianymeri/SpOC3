@@ -57,7 +57,7 @@ else
 fi
 
 if $PY "$DIR/pace300.py" > "$DIR/state/pace300.log" 2>&1; then
-  ok "33 PACE 2017 instances built in data_pace/; every file matches thesis300/instances_pace.json"
+  ok "$(grep -c match "$DIR/state/pace300.log") PACE families built in data_pace/ (33 exact-track, 58 heuristic-track instances); every file matches its manifest"
 else
   die "the PACE instances do not match the manifest: see thesis300/state/pace300.log"
 fi

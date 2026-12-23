@@ -1,0 +1,6 @@
+{"instance": "synth-1", "solver": "tamaki", "seconds": 180.0, "seed": 1, "cpu_s": 180.1, "wall_s": 184.3, "td_width": 10, "endpoint": 10, "score_end": -1828002, "score_readout": -1828112}
+{"instance": "synth-4", "solver": "tamaki", "seconds": 180.0, "seed": 1, "cpu_s": 180.1, "wall_s": 199.3, "td_width": 304, "endpoint": 303, "score_end": -1611335, "score_readout": -1634062}
+{"instance": "synth-6", "solver": "tamaki", "seconds": 180.0, "seed": 1, "cpu_s": 180.3, "wall_s": 328.9, "td_width": 499, "endpoint": 499, "score_end": -4999968, "score_readout": -5353622}
+{"instance": "small-graph", "solver": "tamaki", "seconds": 180.0, "seed": 1, "cpu_s": 180.1, "wall_s": 241.3, "td_width": 15, "endpoint": 15, "score_end": -1821471, "score_readout": -1827758}
+{"instance": "medium-graph", "solver": "tamaki", "seconds": 180.0, "seed": 1, "cpu_s": 180.2, "wall_s": 213.7, "td_width": 262, "endpoint": 262, "score_end": -1673541, "score_readout": -1688200}
+{"instance": "large-graph", "solver": "tamaki", "seconds": 180.0, "seed": 1, "cpu_s": 180.3, "wall_s": 326.8, "td_width": 499, "endpoint": 499, "score_end": -5017062, "score_readout": -5362755}

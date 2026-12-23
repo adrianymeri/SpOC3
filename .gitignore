@@ -62,6 +62,7 @@ data300/
 thesis300/runs/
 thesis300/results/
 thesis300/state/
+thesis300/ref/
 thesis300/snapshots/
 thesis300/cache/
 thesis300-results/

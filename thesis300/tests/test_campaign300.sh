@@ -31,6 +31,7 @@ wait_for "^  A .*complete" 600 || fail "phase A did not complete"
 grep -q "test set: LOCKED" "$T/results/STATUS.txt" || fail "test set not locked"
 ls "$T/runs" | grep -q "synth-2" && fail "a run touched the test set while it was locked"
 ls "$T/runs" | grep -q "synth-3" && fail "a run touched the PACE family's stand-in while it was locked"
+ls "$T/runs" | grep -q "synth-8" && fail "a run touched the hard PACE family's stand-in while it was locked"
 echo "== phase E runs while the test set is locked; long runs hold their cores"
 wait_for "^  E .*complete" 600 || fail "phase E did not complete while the test set was locked"
 [ -f "$T/runs/small-graph/gbs/status.json" ] || fail "no long run on small-graph"
@@ -38,6 +39,7 @@ echo "== unlock"
 echo '{"when": "test", "commit": null, "dirty": false}' > "$T/state/TEST_UNLOCKED"
 wait_for "^  B .*complete" 900 || fail "phase B did not complete"
 wait_for "^  P .*complete" 600 || fail "phase P (the PACE family's stand-in) did not complete"
+wait_for "^  H .*complete" 600 || fail "phase H (the hard PACE family's stand-in) did not complete"
 wait_for "^  C .*complete" 600 || fail "phase C did not complete"
 wait_for "^  R .*complete" 600 || fail "phase R did not complete"
 wait_for "^  D .*complete" 600 || fail "phase D did not complete"
@@ -59,20 +61,31 @@ tp = list(csv.DictReader(open(os.path.join(t, "results", "table_pace.csv"))))
 assert tp and all(r["SpikeTorso"] not in ("", None) for r in tp), "table_pace.csv incomplete"
 pe = list(csv.DictReader(open(os.path.join(t, "results", "pace_endpoint.csv"))))
 assert pe and all(r["SpikeTorso"] not in ("", None) for r in pe), "pace_endpoint.csv incomplete"
+th = list(csv.DictReader(open(os.path.join(t, "results", "table_hard.csv"))))
+assert th and all(r["SpikeTorso"] not in ("", None) for r in th), "table_hard.csv incomplete"
+he = list(csv.DictReader(open(os.path.join(t, "results", "hard_endpoint.csv"))))
+assert he and all(r["SpikeTorso"] not in ("", None) for r in he), "hard_endpoint.csv incomplete"
+pt = list(csv.DictReader(open(os.path.join(t, "results", "table_parts.csv"))))
+assert {r["set"] for r in pt} >= {"test", "pace", "hard"}, "table_parts.csv lacks a set"
+assert all(int(r["lead (hypervolume)"]) == int(r["lead from the endpoint"]) + int(r["lead from the staircase"]) for r in pt)
+tl = list(csv.DictReader(open(os.path.join(t, "results", "table_learning.csv"))))
+assert {r["set"] for r in tl} >= {"dev", "test", "pace", "hard"}, "table_learning.csv lacks a set"
+assert all(r["Restarted greedy + torso readout (control)"] not in ("", None) for r in tt), "the control's column is incomplete"
 ts = list(csv.DictReader(open(os.path.join(t, "results", "table_start.csv"))))
 assert ts and all(int(r["SpikeTorso start (readout, before learning)"]) < 0 for r in ts), "table_start.csv incomplete"
-assert {r["set"] for r in ts} >= {"dev", "test", "pace"}, "table_start.csv lacks a set"
+assert {r["set"] for r in ts} >= {"dev", "test", "pace", "hard"}, "table_start.csv lacks a set"
 tt2 = list(csv.DictReader(open(os.path.join(t, "results", "table_time.csv"))))
-assert tt2 and {r["set"] for r in tt2} >= {"test", "pace"}, "table_time.csv incomplete"
+assert tt2 and {r["set"] for r in tt2} >= {"test", "pace", "hard"}, "table_time.csv incomplete"
 assert any(r["SpikeTorso: seconds to the target"] != "" for r in tt2), "table_time.csv has no SpikeTorso times"
 ta = list(csv.DictReader(open(os.path.join(t, "results", "table_anytime.csv"))))
-assert ta and {r["set"] for r in ta} >= {"test", "pace"}, "table_anytime.csv incomplete"
+assert ta and {r["set"] for r in ta} >= {"test", "pace", "hard"}, "table_anytime.csv incomplete"
 ot = list(csv.DictReader(open(os.path.join(t, "results", "official_time.csv"))))
 assert ot and any(r["reference"].startswith("ESA board #1") for r in ot), "official_time.csv incomplete"
 st = open(os.path.join(t, "results", "STATUS.txt")).read()
 assert "ALERTS: none" in st, "alerts in STATUS.txt"
 assert "START ANCHOR:" in st, "no start anchor in STATUS.txt"
 assert "TIME TO TARGET:" in st, "no time to target in STATUS.txt"
+assert "TEST SET, what learning adds" in st, "no learning control in STATUS.txt"
 # a level's stored submission is the run's submission at that level
 for r in rows[:6]:
     lf = os.path.join(t, "runs", r["instance"], r["variant"], "levels", f"L{float(r['level_h']):g}h.json")

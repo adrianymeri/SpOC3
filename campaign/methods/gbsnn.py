@@ -78,7 +78,10 @@ and NE-2.
 Ablations (params): extract=False reads orderings at their end only;
 plastic=False removes the plasticity arm; grow=False the growth arm;
 polish=False the local searches; share=False the sharing of specialists;
-gbdt=True adds the trees; mask=[...] hides dendritic inputs;
+gbdt=True adds the trees; mask=[...] hides dendritic inputs ("spectral" the
+spectral coordinates, "static" everything computed before the run; the variant
+gbs-local hides the static inputs, the twin share and the clique quota, which
+leaves the inputs a neuron can measure from its own spikes);
 learner="xgboost" or "random" changes the tree learner. Hardware precision:
 quant_bits=b runs every rollout with the shared synaptic weights rounded to b
 bits and the thresholds to 16 bits (quantised; variant gbs-w8).
@@ -654,7 +657,10 @@ class GBS(Method):
                 "grow": True, "grow_tries": 48,
                 "extract": True, "extract_max": 4, "share": True, "lin_aware": False,
                 "endpoint_shaping": True, "min_share": 0.05, "lin_share": 0.3, "credit_window": 4000.0, "mask": [],
-                "quant_bits": 0}
+                "quant_bits": 0, "np_sigma_min": 0.02,
+                "restart": False, "rest_batch": 8, "rest_rules": [["fill", 1e-4], ["fill", 0.01], ["fill", 0.03], ["fill", 0.1],
+                                                                 ["degree", 1e-4], ["degree", 0.01],
+                                                                 ["learned", 0.01], ["learned", 0.03]]}
 
     # ------------------------------------------------------------------ setup
     def _setup(self):
@@ -681,13 +687,18 @@ class GBS(Method):
         for name in self.p["mask"]:
             if name == "spectral":
                 idx += list(range(4, self.ns))
+            elif name == "static":                       # everything computed before the run, off the network
+                idx += list(range(self.ns))
             elif name in ge.LIVE_NAMES:
                 idx.append(self.ns + ge.LIVE_NAMES.index(name))
             else:
-                raise ValueError(f"unknown input {name!r}; known: spectral, {', '.join(ge.LIVE_NAMES)}")
+                raise ValueError(f"unknown input {name!r}; known: spectral, static, {', '.join(ge.LIVE_NAMES)}")
         self.mask_idx = np.array(sorted(set(idx)), dtype=np.int64)
+        if self.ns + ge.LIVE_NAMES.index("clique quota deficit") in idx:
+            self.sees_target = False                     # with the quota input hidden no instance shows the target
         self.arms = ["lin"] + (["tree"] if self.p["gbdt"] else []) + (["ls"] if self.p["polish"] else []) \
-            + (["np"] if self.p["plastic"] else []) + (["grow"] if self.p["grow"] else [])
+            + (["np"] if self.p["plastic"] else []) + (["grow"] if self.p["grow"] else []) \
+            + (["rest"] if self.p["restart"] else [])
         self._nbrs = None                      # original neighbour lists, built when the growth arm first runs
         self.pol_minfill = min_fill_policy(self.ns, self.p["depth"])
 
@@ -831,11 +842,12 @@ class GBS(Method):
         return real
 
     # --------------------------------------------------------------- specialists
-    def note_specialist(self, pol, w, tw, deg, tgt):
+    def note_specialist(self, pol, w, tw, deg, tgt, bias=None, sigma=None):
         """Remember, per width, the network whose own rollout reached the smallest head (at the
         endpoint: no head and the least critical mass), and the target that rollout was decoded at.
         The plasticity arm starts there. The key can be a claim of the readout: the plasticity arm's first
-        round on this width verifies it (verified)."""
+        round on this width verifies it (verified). bias: the thresholds of a restart (arm rest), whose
+        network must already be at unit scale."""
         if not (self.p["plastic"] or self.p["grow"]):
             return
         key = (tw, self.critical(deg, w) if tw == 0 else 0)
@@ -848,7 +860,8 @@ class GBS(Method):
             if c > 0:                                    # unit scale: the thresholds' noise is relative to it
                 st["lw"] = (st["lw"] / c).astype(np.float32)
                 st["leaf"] = (st["leaf"] / c).astype(np.float32)
-            self.spec[w] = {"pol": st, "key": key, "bias": None, "sigma": self.p["np_sigma"],
+            self.spec[w] = {"pol": st, "key": key, "bias": None if bias is None else bias.copy(),
+                            "sigma": self.p["np_sigma"] if sigma is None else sigma,
                             "rounds": 0, "steps": 0, "tgt": int(tgt)}
 
     # ------------------------------------------------------------------- start
@@ -877,6 +890,7 @@ class GBS(Method):
         self.np_rounds = self.np_steps = self.np_tree_steps = 0
         self.grow_moves = 0
         self.growth = {}
+        self.rest_rate = [[0.0, 0.0] for _ in self.p["rest_rules"]]      # decayed [hypervolume gained, rollouts]
 
     # --------------------------------------------------------------- one step
     def step(self):
@@ -909,6 +923,8 @@ class GBS(Method):
             self._plastic()
         elif arm == "grow":
             self._grow()
+        elif arm == "rest":
+            self._restart()
         else:
             self.S[arm].step()
         dw = max(self.work - w0, 1e-3)
@@ -922,6 +938,50 @@ class GBS(Method):
         keep = math.exp(-dw / self.p["credit_window"])
         v[0] = keep * v[0] + gain
         v[1] = keep * v[1] + dw
+
+    # ------------------------------------------------------------------ restarts
+    def _restart(self):
+        """Random thresholds: rollouts of a fixed network, each with fresh noise on every threshold. The
+        networks are the two classical rules (min-fill, min-degree) and the learned incumbent; the noise
+        levels go from ties only to a tenth of the weight scale. Which rule and level pays depends on the
+        graph, so each is an arm of its own small bandit (the learning control rgx runs the classical part
+        alone). A rollout that reaches a smaller head than a width's specialist becomes that specialist,
+        thresholds included, and the plasticity arm goes on from there."""
+        rules, rate = self.p["rest_rules"], self.rest_rate
+        idle = [a for a in range(len(rules)) if rate[a][1] <= 0.0]
+        if idle:
+            a = idle[0]
+        else:
+            r = np.array([max(0.0, x[0]) / x[1] for x in rate])
+            share = np.full(len(rules), 1.0 / len(rules)) if r.sum() <= 0 else r / r.sum()
+            share = np.maximum(share, 0.05)
+            a = int(self.g.choice(len(rules), p=share / share.sum()))
+        rule, noise = rules[a]
+        if rule == "learned":
+            pol = self.S["lin"].incumbent()
+            c = float(np.abs(pol.lw).max())
+            if c > 0:
+                pol.lw[:] = (pol.lw / c).astype(np.float32)
+        else:
+            pol = self.pol_minfill if rule == "fill" else ge.min_degree_policy(self.ns, self.p["depth"])
+        ws, _ = self.strips()
+        hv0 = self.ctx.arch.hv()
+        B = int(self.p["rest_batch"])
+        for _ in range(B):
+            b = (noise * self.g.random(self.n)).astype(np.float32)
+            perm, deg, bad = self.dec.decode(pol, 0, b)
+            self.work += 1
+            tstar = self.bank_x(perm, deg)
+            if bad >= 0 or not (self.p["plastic"] or self.p["grow"]):
+                continue
+            sw, st = self.eng.staircase(deg)
+            for x in ws:
+                t = staircase_t_at(sw, st, x, self.n)
+                if tstar is not None:
+                    t = min(t, int(tstar[x]))
+                self.note_specialist(pol, x, int(t), deg, 0, bias=b, sigma=max(self.p["np_sigma_min"], noise))
+        keep = math.exp(-B / self.p["credit_window"])
+        rate[a] = [keep * rate[a][0] + (self.ctx.arch.hv() - hv0), keep * rate[a][1] + B]
 
     # ----------------------------------------------------------------- polishing
     def _polish(self):
@@ -1046,7 +1106,7 @@ class GBS(Method):
                 if not best_key < ref:
                     best = None
         if best is None:
-            sp["sigma"] = max(0.02, sp["sigma"] * 0.95)
+            sp["sigma"] = max(self.p["np_sigma_min"], sp["sigma"] * 0.95)
             return
         if best[0] == "bias":
             sp["bias"] = best[1]
@@ -1190,7 +1250,8 @@ class GBS(Method):
                 "polish_gains": self.polish_gains, "np_rounds": self.np_rounds, "np_steps": self.np_steps,
                 "np_tree_steps": self.np_tree_steps, "grow_moves": self.grow_moves, "growth": self.growth,
                 "extractions": self.extractions, "extract_gains": self.extract_gains, "shared": self.shared,
-                "verifications": self.verifications, "phantoms": self.phantoms}
+                "verifications": self.verifications, "phantoms": self.phantoms,
+                "rest_rate": [list(x) for x in self.rest_rate]}
 
     def set_state(self, d):
         self.g = np_rng_from_state(d["g"])
@@ -1217,6 +1278,7 @@ class GBS(Method):
         self.shared = d.get("shared", 0)
         self.verifications = d.get("verifications", 0)
         self.phantoms = d.get("phantoms", 0)
+        self.rest_rate = [list(x) for x in d.get("rest_rate", [[0.0, 0.0] for _ in self.p["rest_rules"]])]
 
     def extra_status(self):
         tot = max(1e-9, sum(self.cpu.values()))

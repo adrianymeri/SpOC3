@@ -18,6 +18,9 @@ levels/L<h>h.json} and writes
     results/table_seeds_all.csv test set: seeds 1..5 of the thesis method
     results/table_pace.csv      PACE 2017 family: every method by level, with the exact treewidth
     results/pace_endpoint.csv   PACE 2017 family: every method's endpoint width against the exact treewidth
+    results/table_hard.csv      hard PACE family: every CPU method by level
+    results/hard_endpoint.csv   hard PACE family: every method's endpoint width (no treewidth is published)
+    results/table_parts.csv     where each lead comes from: the endpoint (the point with t = 0) or the staircase below it
     results/table_start.csv     the thesis method's start (before any learning, with and without the readout)
                                 against its own score and the best other method's at every level
     results/table_time.csv      time to target: for every level, how long each method needs to reach the best
@@ -384,12 +387,11 @@ def time_to(rows, target):
     return None
 
 
-# the nine methods' best scores on the ESA instances in the OLA 2027 campaign (snapshot of 11 November 2026, every
-# score checked with ESA's own code): the references the thesis method's long runs are timed against, with the
-# budget each needed
-OLA_BEST = {"small-graph": (-1829665, "cuda-torso", "41.5 GPU-h"),
-            "medium-graph": (-1746780, "NE-2", "621.6 CPU-h"),
-            "large-graph": (-5495794, "NE-1", "602.5 CPU-h")}
+# the nine methods' best scores on the ESA instances at the end of the OLA 2027 campaign (15 November 2026, every score
+# checked with ESA's own code): the references the thesis method's long runs are timed against, with each run's budget
+OLA_BEST = {"small-graph": (-1829669, "cuda-torso", "a 60 GPU-h run"),
+            "medium-graph": (-1746819, "NE-2", "a 718.5 CPU-h run"),
+            "large-graph": (-5495953, "NE-1", "a 718.5 CPU-h run")}
 
 
 def best_other(by, inst, h, variants):
@@ -466,13 +468,15 @@ def build(esa_seconds=ESA_SECONDS):
               ["instance", "set", "family", "variant", "level_h", "score", "source", "engine_check", "esa_eval_check"],
               rows)
 
-    # table_test.csv: the sheet's data layout (one block per level)
-    cpu_cols = [m for m in C.TABLE_METHODS if not C.VARIANT[m].get("gpu")]
+    # table_test.csv: the sheet's data layout (one block per level). The learning control (restarted greedy rules with
+    # the readout) is the last column: it is not one of the methods the "best other method" is taken from
+    cpu_cols = [m for m in C.TABLE_METHODS if not C.VARIANT[m].get("gpu")] + [C.LEARNING_CONTROL]
+    cols = C.TABLE_METHODS + [C.LEARNING_CONTROL]
     rows = []
     for h in C.LEVELS_H:
         for k, inst in enumerate(C.TEST, 1):
             vals = []
-            for m in C.TABLE_METHODS:
+            for m in cols:
                 if C.VARIANT[m].get("gpu") and h not in C.GPU_LEVELS_H:
                     vals.append("—")
                 else:
@@ -480,7 +484,7 @@ def build(esa_seconds=ESA_SECONDS):
             if any(v != "" and v != "—" for v in vals):
                 rows.append([k, inst, C.FAMILY[inst], h] + vals)
     write_csv(os.path.join(C.RESULTS, "table_test.csv"),
-              ["#", "instance", "family", "level_h"] + [C.LABEL[m] for m in C.TABLE_METHODS], rows)
+              ["#", "instance", "family", "level_h"] + [C.LABEL[m] for m in cols], rows)
 
     def simple_table(name, insts, variants, levels):
         out = []
@@ -492,7 +496,8 @@ def build(esa_seconds=ESA_SECONDS):
         write_csv(os.path.join(C.RESULTS, name), ["#", "instance", "family", "level_h"] + [C.LABEL[v] for v in variants], out)
 
     abl = [C.PROPOSED] + C.ABLATIONS
-    simple_table("table_dev.csv", C.DEV, abl + C.READOUT_CONTROLS, sorted(set(C.LEVELS_H + C.DEV_LONG_LEVELS_H)))
+    simple_table("table_dev.csv", C.DEV, abl + C.READOUT_CONTROLS + [C.LEARNING_CONTROL],
+                 sorted(set(C.LEVELS_H + C.DEV_LONG_LEVELS_H)))
     simple_table("table_ablation.csv", C.SUBSET, abl, C.LEVELS_H)
     # the readout control: the two strongest earlier methods without and with the thesis method's readout
     ctl = [C.PROPOSED] + [v for x in C.READOUT_CONTROLS for v in (x[:-1], x) if v in C.VARIANT]
@@ -503,7 +508,7 @@ def build(esa_seconds=ESA_SECONDS):
     for h in pace_levels:
         for k, inst in enumerate(C.PACE, 1):
             vals = []
-            for m in C.TABLE_METHODS:
+            for m in cols:
                 if C.VARIANT[m].get("gpu") and h not in C.GPU_LEVELS_H:
                     vals.append("—")
                 else:
@@ -511,19 +516,75 @@ def build(esa_seconds=ESA_SECONDS):
             if any(v != "" and v != "—" for v in vals):
                 rows.append([k, inst, C.PACE_TREEWIDTH.get(inst), h] + vals)
     write_csv(os.path.join(C.RESULTS, "table_pace.csv"),
-              ["#", "instance", "treewidth", "level_h"] + [C.LABEL[m] for m in C.TABLE_METHODS], rows)
+              ["#", "instance", "treewidth", "level_h"] + [C.LABEL[m] for m in cols], rows)
     rows = []
     for h in pace_levels:
         for inst in C.PACE:
             vals = []
-            for m in C.TABLE_METHODS:
+            for m in cols:
                 r = by.get((inst, m))
                 lv = None if r is None else r["levels"].get(h)
                 vals.append("" if lv is None or lv.get("endpoint") is None else lv["endpoint"])
             if any(v != "" for v in vals):
                 rows.append([inst, C.PACE_TREEWIDTH.get(inst), h] + vals)
     write_csv(os.path.join(C.RESULTS, "pace_endpoint.csv"),
-              ["instance", "exact_treewidth", "level_h"] + [C.LABEL[m] for m in C.TABLE_METHODS], rows)
+              ["instance", "exact_treewidth", "level_h"] + [C.LABEL[m] for m in cols], rows)
+
+    # the hard PACE family: every CPU method and every endpoint; no treewidth is published for these graphs
+    hard_levels = sorted(set(h for ph in C.PHASES if ph["name"] == "H" for h in ph["levels_h"]))
+    simple_table("table_hard.csv", C.HARD, cpu_cols, hard_levels)
+    rows = []
+    for h in hard_levels:
+        for inst in C.HARD:
+            vals = []
+            for m in cpu_cols:
+                r = by.get((inst, m))
+                lv = None if r is None else r["levels"].get(h)
+                vals.append("" if lv is None or lv.get("endpoint") is None else lv["endpoint"])
+            if any(v != "" for v in vals):
+                rows.append([inst, h] + vals)
+    write_csv(os.path.join(C.RESULTS, "hard_endpoint.csv"), ["instance", "level_h"] + [C.LABEL[m] for m in cpu_cols], rows)
+
+    # table_parts.csv: the hypervolume of a submission is a box, (n - w)n for its endpoint of width w, plus the staircase
+    # of its narrower torsos. Both parts of the thesis method's lead over the best other method, at every level.
+    rows = []
+    for insts, levels, setname in ((C.DEV, C.LEVELS_H, "dev"), (C.TEST, C.LEVELS_H, "test"), (C.PACE, pace_levels, "pace"),
+                                   (C.HARD, hard_levels, "hard")):
+        for inst in insts:
+            n = C.n_vertices(inst)
+            for h in levels:
+                own = by.get((inst, C.PROPOSED))
+                lv = None if own is None else own["levels"].get(h)
+                bo, bm, cnt = best_other(by, inst, h, [m for m in C.TABLE_METHODS if m != C.PROPOSED])
+                lo = None if bo is None else by[(inst, bm)]["levels"][h]
+                if lv is None or lo is None or lv.get("endpoint") is None or lo.get("endpoint") is None \
+                        or not isinstance(lv["score"], (int, float)):
+                    continue
+                lead = lo["score"] - lv["score"]
+                box = (lo["endpoint"] - lv["endpoint"]) * n
+                rows.append([inst, setname, C.FAMILY[inst], h, lv["score"], lo["score"], C.LABEL.get(bm, bm), lv["endpoint"],
+                             lo["endpoint"], lead, box, lead - box])
+    write_csv(os.path.join(C.RESULTS, "table_parts.csv"),
+              ["instance", "set", "family", "level_h", f"{C.NAME} score", "best other score", "best other method",
+               f"{C.NAME} endpoint width", "best other endpoint width", "lead (hypervolume)", "lead from the endpoint",
+               "lead from the staircase"], rows)
+
+    # table_learning.csv: what the readout gives and what the learning adds. Per instance and level: the best other
+    # method, the control (greedy rules with the readout, nothing learned) and the thesis method.
+    rows = []
+    for insts, levels, setname in ((C.DEV, C.LEVELS_H, "dev"), (C.TEST, C.LEVELS_H, "test"), (C.PACE, pace_levels, "pace"),
+                                   (C.HARD, hard_levels, "hard")):
+        for inst in insts:
+            for h in levels:
+                own, ctl_ = cell(by, inst, C.PROPOSED, h), cell(by, inst, C.LEARNING_CONTROL, h)
+                if not isinstance(own, (int, float)) or not isinstance(ctl_, (int, float)):
+                    continue
+                bo, bm, cnt = best_other(by, inst, h, [m for m in C.TABLE_METHODS if m != C.PROPOSED])
+                rows.append([inst, setname, C.FAMILY[inst], h, "" if bo is None else bo, C.LABEL.get(bm, bm), ctl_, own,
+                             ctl_ - own, "" if bo is None else bo - ctl_])
+    write_csv(os.path.join(C.RESULTS, "table_learning.csv"),
+              ["instance", "set", "family", "level_h", "best other method", "by", C.LABEL[C.LEARNING_CONTROL], C.NAME,
+               "learning adds (control - thesis method)", "readout alone adds (best other - control)"], rows)
 
     # table_start.csv: the thesis method before any learning (start_score), without the readout where the
     # no-extraction ablation ran, its own score and the best other method's at every level. How much of the
@@ -531,7 +592,7 @@ def build(esa_seconds=ESA_SECONDS):
     others = [m for m in C.TABLE_METHODS if m != C.PROPOSED]
     noext = f"{C.PROPOSED}-noextract"
     rows = []
-    for inst in C.DEV + C.TEST + C.PACE:
+    for inst in C.DEV + C.TEST + C.PACE + C.HARD:
         st0 = start_score(by, inst, C.PROPOSED)
         if st0 is None:
             continue
@@ -542,7 +603,8 @@ def build(esa_seconds=ESA_SECONDS):
             bo, bm, cnt = best_other(by, inst, h, others)
             if own == "" and bo is None:
                 continue
-            rows.append([inst, "test" if inst in C.TEST else ("pace" if inst in C.PACE else "dev"), C.FAMILY[inst], h,
+            rows.append([inst, "test" if inst in C.TEST else "pace" if inst in C.PACE else "hard" if inst in C.HARD else "dev",
+                         C.FAMILY[inst], h,
                          st0, "" if st1 is None else st1, own, "" if bo is None else bo,
                          C.LABEL.get(bm, bm), cnt, "" if bo is None else ("yes" if st0 < bo else "no")])
     write_csv(os.path.join(C.RESULTS, "table_start.csv"),
@@ -554,14 +616,14 @@ def build(esa_seconds=ESA_SECONDS):
     # any other method has at that level; for every method, the time its anytime curve first reaches it, and the
     # thesis method's speed-up (the level divided by its time).
     rows = []
-    for insts, levels, setname in ((C.TEST, C.LEVELS_H, "test"), (C.PACE, pace_levels, "pace")):
+    for insts, levels, setname in ((C.TEST, C.LEVELS_H, "test"), (C.PACE, pace_levels, "pace"), (C.HARD, hard_levels, "hard")):
         for inst in insts:
             for h in levels:
                 bo, bm, cnt = best_other(by, inst, h, others)
                 if bo is None:
                     continue
                 times = []
-                for m in C.TABLE_METHODS:
+                for m in cols:
                     r = by.get((inst, m))
                     t = None if r is None else time_to(r["rows"], bo)
                     times.append("" if t is None else round(t, 1))
@@ -571,17 +633,17 @@ def build(esa_seconds=ESA_SECONDS):
                 rows.append([inst, setname, C.FAMILY[inst], h, bo, C.LABEL.get(bm, bm), cnt] + times + [speed])
     write_csv(os.path.join(C.RESULTS, "table_time.csv"),
               ["instance", "set", "family", "level_h", "target: best other method at the level", "by",
-               "other methods with the level"] + [f"{C.LABEL[m]}: seconds to the target" for m in C.TABLE_METHODS]
+               "other methods with the level"] + [f"{C.LABEL[m]}: seconds to the target" for m in cols]
               + [f"{C.NAME}: speed-up (level / its time)"], rows)
 
     # table_anytime.csv: every method's score after 1, 10 and 30 minutes of its own budget, read from its anytime
     # curve (the best row at or before the mark; rows lag an improvement by at most max(5 s, 1 %), for every method)
     marks_s = [60, 600, 1800] if C.LEVELS_H[0] >= 1 else [round(h * 1800.0, 1) for h in C.LEVELS_H[:2]]  # test mode
     rows = []
-    for insts, setname in ((C.TEST, "test"), (C.PACE, "pace")):
+    for insts, setname in ((C.TEST, "test"), (C.PACE, "pace"), (C.HARD, "hard")):
         for inst in insts:
             vals = []
-            for m in C.TABLE_METHODS:
+            for m in cols:
                 r = by.get((inst, m))
                 for L in marks_s:
                     sc = None
@@ -593,7 +655,7 @@ def build(esa_seconds=ESA_SECONDS):
             if any(v != "" for v in vals):
                 rows.append([inst, setname, C.FAMILY[inst]] + vals)
     write_csv(os.path.join(C.RESULTS, "table_anytime.csv"),
-              ["instance", "set", "family"] + [f"{C.LABEL[m]}: {L / 60:g} min" for m in C.TABLE_METHODS for L in marks_s],
+              ["instance", "set", "family"] + [f"{C.LABEL[m]}: {L / 60:g} min" for m in cols for L in marks_s],
               rows)
 
     # official_time.csv: the long runs on the ESA instances against every entry of the board and against the best
@@ -625,7 +687,7 @@ def build(esa_seconds=ESA_SECONDS):
     simple_table("table_seeds.csv", C.SUBSET, seeds, C.LEVELS_H)
 
     # official.csv: the thesis method on the ESA instances over CPU time
-    marks = [1, 2, 4, 8, 24, 72, 168, 336, 621.5, 720, 1000]
+    marks = [1, 2, 4, 8, 24, 72, 168, 336, 718.5, 1000]
     rows = []
     for inst, variant in C.LONG_RUNS:
         r = by.get((inst, variant))
@@ -661,7 +723,7 @@ def status_txt(runs, by, sup, B):
         out.append(f"test set: UNLOCKED on {unlock.get('when')} at commit {str(unlock.get('commit'))[:12]}"
                    + (" (working tree had uncommitted changes)" if unlock.get("dirty") else ""))
     else:
-        out.append("test set: LOCKED (phases B, C, D and the GPU wait for thesis300/unlock_test.sh)")
+        out.append("test set: LOCKED (phases B, P, H, C, R, D, G and the GPU wait for thesis300/unlock_test.sh)")
     if (sup or {}).get("test_paused"):
         out.append(f"TEST SET PAUSED: {sup['test_paused']} (no new test-set run starts until the code is the frozen commit)")
     out.append("")
@@ -754,7 +816,39 @@ def status_txt(runs, by, sup, B):
                    f"on {within} of {len(ts)} test instances; median time {med(ts)} ("
                    + ", ".join(f"{f} {med(v)}" for f, v in fams.items()) + "); results/table_time.csv")
         out.append("")
+    for title, insts, fams_, levels in (("DEVELOPMENT SET", C.DEV, C.FAMILIES, C.LEVELS_H), ("TEST SET", C.TEST, C.FAMILIES, C.LEVELS_H),
+                                        ("PACE 2017 FAMILY", C.PACE, None, C.SUBSET_LEVELS_H),
+                                        ("HARD PACE FAMILY", C.HARD, None, C.SUBSET_LEVELS_H)):
+        L = complete_level(by, [(i, v) for i in insts for v in (C.PROPOSED, C.LEARNING_CONTROL)], levels)
+        if L is None:
+            continue
+        parts, tot, cnt, beats, cnt2 = [], 0, 0, 0, 0
+        for fam in (fams_ or [None]):
+            k = n = 0
+            for i in insts:
+                if fam is not None and C.FAMILY[i] != fam:
+                    continue
+                a_, b_ = cell(by, i, C.PROPOSED, L), cell(by, i, C.LEARNING_CONTROL, L)
+                if not isinstance(a_, (int, float)) or not isinstance(b_, (int, float)):
+                    continue
+                n += 1
+                k += a_ < b_
+                bo = best_other(by, i, L, oth)[0]
+                if bo is not None:
+                    cnt2 += 1
+                    beats += b_ < bo
+            tot += k
+            cnt += n
+            if fam is not None:
+                parts.append(f"{fam} {k}/{n}")
+        line = (f"{title}, what learning adds at {L:g} h: {C.NAME} beats restarted greedy rules with the same readout on "
+                f"{tot} of {cnt} instances" + (f" ({', '.join(parts)})" if parts else ""))
+        if cnt2:
+            line += f"; those rules with the readout alone beat the best other CPU method on {beats} of {cnt2}"
+        out.append(line + "; results/table_learning.csv")
+        out.append("")
     block("PACE 2017 FAMILY, all methods", C.PACE, C.TABLE_METHODS, C.SUBSET_LEVELS_H)
+    block("HARD PACE FAMILY, the CPU methods", C.HARD, [m for m in C.TABLE_METHODS if not C.VARIANT[m].get("gpu")], C.SUBSET_LEVELS_H)
     block("TEST SUBSET, the thesis method and its ablations", C.SUBSET, [C.PROPOSED] + C.ABLATIONS, C.LEVELS_H)
     block("TEST SUBSET, the readout control", C.SUBSET, ctl, C.LEVELS_H)
 

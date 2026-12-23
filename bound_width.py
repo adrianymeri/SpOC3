@@ -29,8 +29,11 @@ Three further bounds, all valid for every ordering, are maxed in per width:
 * edge counting: G[X] is a subgraph of the torso, so it has at most w|X| - w(w+1)/2 edges, while
   deleting t vertices removes at most the t largest degrees' worth of edges. The smallest t that
   passes this test is a bound, on G and on the rest of each clique packing (the parts are disjoint).
-* linked sets (Lemma, METHOD.md section 4b): if every two non-adjacent vertices of a set Y are joined
-  by w+1 internally disjoint paths in G, a torso of width <= w holds at most w+1 vertices of Y.
+* inseparable sets (METHOD.md section 6.9): if every two non-adjacent vertices of a set Y are joined
+  by w+1 internally disjoint paths in G (Y is (w+1)-inseparable; the maximal such sets are the
+  (w+1)-blocks of Carmesin, Diestel, Hamann and Hundertmark 2014), a torso of width <= w holds at most
+  w+1 vertices of Y. That an inseparable set lies in one bag of a decomposition of small adhesion is the
+  basic fact of that theory; what is used here is that it passes to torsos.
   (An adhesion of a tree decomposition of the torso has at most w vertices and separates in G what it
   separates in the torso; so every two vertices of X and Y share a bag, and by the Helly property one
   bag holds them all.) A 2-connected block is such a set for w = 1. For w = 2, 3 the script keeps the
@@ -264,7 +267,7 @@ def grid_side(adj, block):
 
 
 def linked_sets(adj, n, ks=(2, 3, 4), max_block=600):
-    """Disjoint linked sets per k (k = w + 1): blocks for k = 2, pruned cores of blocks for k > 2."""
+    """Disjoint inseparable sets per k (k = w + 1): blocks for k = 2, pruned cores of blocks for k > 2."""
     blocks = sorted(biconnected_blocks(adj, n), key=len, reverse=True)
     owned, assigned = set(), []
     for b in blocks:

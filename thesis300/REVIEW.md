@@ -1,169 +1,182 @@
-# Review of the thesis method by five specialists, and what was done about it
+# Review before the freeze: five specialities, 22 December 2026
 
-*21 December 2026. Everything here rests on development instances (the three ESA instances and synth-1 to
-synth-30); the 300 test instances and the PACE family are still locked, and no method has run on them. Numbers are
-from `METHOD.md` (sections cited), `PROTOCOL.md`, `dev/` and the sheet tabs Thesis300 and Thesis300 data.*
+*The reviews below were written by one author (Claude, working for Adrian Ymeri) taking five roles in turn: a
+specialist in neuromorphic computing, one in gradient-boosted trees, one in graph theory, one in multi-objective
+optimisation, and the problem's creator. They are not five independent people, and they do not replace the readers
+who should see the work before it is final: the mentor (Prof. Kadri Sylejmani), the problem's designer (Max Bannach)
+and Sebastian Limmer of Team HRI, who know the problem best. Everything here rests on development instances (the three
+ESA instances and synth-1 to synth-30) and on small PACE 2017 graphs that the test families exclude; the 300 test
+instances and both PACE families are locked, and no method has run on them. This file replaces the review of 21
+December, whose errors are listed first.*
 
-The review was run as five roles over the same material: a specialist in gradient-boosted trees, one in
-neuromorphic computing and spiking networks, one in multi-objective optimisation, the problem's creator (who knows
-how the instances were made and what the score rewards), and an orchestrator who collected every result and
-decided what to run. Each role states what it finds strong, what it finds weak, what was done in this round, and what
-is left.
+## 0. What the review of 21 December got wrong
 
-## 1. The evidence, collected by the orchestrator
+The first job of this review was to check yesterday's claims. Eight were wrong or overstated, and the documents, the
+sheet and this branch have been corrected:
 
-| Claim | Evidence | Where |
-|---|---|---|
-| SpikeTorso after 3 CPU-minutes beats the best of the nine other methods after 16 CPU-hours | 33 of 33 development instances; median lead 0.53% (small 0.03%, medium 0.79%, large 0.58%) | METHOD 6.2; Thesis300 data rows 1213 to 1245 |
-| It passes the ESA leaderboard's first place on all three ESA instances | small-graph by 1 (3 min), large-graph by 5,641 (3 min), medium-graph by 4,587 (10 min; behind by 344 at 3 min) | METHOD 6.1; Thesis300 rows 89 to 92 |
-| It beats the OLA 2027 study's longest runs (about 718.5 CPU-hours per run) | all three ESA instances, at the same run lengths as above | METHOD 6.1 |
-| The decoder is exact | identical degrees to the engine; an independent numpy decoder picks the same neuron at every step; two fixed-synapse protocols give the same orderings | `campaign/tests/test_gbs_decoder.py`, `test_relay_snn.py` |
-| The readout is exact and costs a few per cent of a rollout | Propositions 1 and 2; exhaustive test on 206 graphs and 601,920 orderings | METHOD 3 |
-| Synapse creation is the cheap exact protocol | fixed synapses with relays cost 405 to 186,148 times its events; element lists 23 to 821 times | METHOD 4.1 |
-| Frozen networks transfer within a family | no learning, about 25 s per large instance: ahead of the 16-hour best on 10 of 10 large instances and of the start anchor on 10 of 10; ahead of the 1-hour best on 9 of 10 medium; nothing on small | METHOD 6.8 |
-| Scores are close to provable optimality on two families | certified gaps: small family median 0.56%, large 2.91%; medium 14.0% (bound weak) | METHOD 6.9 |
+1. **The cost of the three exact protocols was counted unfairly.** Growing synapses were credited with their spikes
+   only, while their local work, one operation for every pair of receivers of a spike, was left out. Counted in full,
+   the best fixed-synapse protocol (element lists) costs 2.3 to 6.8 times the work of growing synapses, not 23 to 821
+   times; relays cost 15 to 1,344 times, not up to 186,148. What growing synapses save is spikes (20 to 800 times
+   fewer), not work (`METHOD.md` section 4.1, now with Propositions 3 to 5).
+2. **The "new lemma" on linked sets is not new.** It is the basic property of inseparable sets and k-blocks
+   (Carmesin, Diestel, Hamann and Hundertmark 2014) applied to torsos; it is now credited, and what is new is only its
+   use for torso fronts (section 6.9).
+3. **Several results were already in the author's own July 2026 draft** (branch `test/gbdt-novelty`, docs/THESIS.md
+   sections 13 and 15): the clique-packing bound, the six optimal points of large-graph, the front as one independent
+   problem per width, the treewidth 15 of small-graph, the hypervolume identity. They are now credited to it.
+4. **The medium family was described wrongly.** It has no "random part": the designer built the ESA instances as a
+   disjoint union of low-treewidth graphs glued by a dense graph (M. Bannach, personal communication, 10 July 2026),
+   and the medium and large test families are rewirings of one template each. The small test family is a 10 x 115
+   grid strip, not eight grids joined by a tree like small-graph (`PROTOCOL.md` section 2).
+5. **Gaps in per cent of the score misled.** The endpoint's box is 99.96, 92.8 and 85.7 per cent of the score on the
+   three families, so every lead looks small. Measured against the room between the start anchor and the certified
+   ceiling, SpikeTorso closes 38, 12 and 15 per cent of it and the best of the nine after 16 hours 35, 7 and 1 per cent
+   (section 6.9).
+6. **The GBDT result "8 to 0, p = 0.0078" was quoted as statistical evidence.** The July draft itself reports zero
+   variance between seeds (+15 against +1 hypervolume on every seed): the p-value measures reproducibility, not
+   significance over random variation. Its set-space growth (GAPS, +24,766 on large-graph) generalised to 1 of 17
+   other instances, and its endpoint ranker lost 3 to 20 (p = 0.00049).
+7. **"Frozen networks gain nothing on the small family" was an artefact.** The networks' static inputs (spectral
+   coordinates and degree statistics of the graph they were learned on) did not carry over; with the inputs that are
+   not a neuron's own measurement cut, the same networks transfer to all three families (section 6.8).
+8. Technical: random test networks need real cliques for the clique input (fixed); the min-degree width of large PACE
+   graphs timed out (early stop above 500); one file of the PACE folder was not a graph (skipped).
 
-Not yet evidence: anything about the test set. The protocol's primary outcome (wins at 4 hours on 300 instances)
-decides the thesis's main claim, and the dev numbers are the expectation it is read against.
+And one slip of today, caught before anything was committed: three cells of a table were typed from memory instead of
+read from the log. Every cell of every new table was then checked against its source.
 
-## 2. Neuromorphic computing and spiking networks
+## 1. Neuromorphic computing
 
-**Strong.** The method is a real spiking formulation, not a network that only borrows the name: winner-take-all by
-latency, one spike per neuron, inputs that are counts and spike times available at the neuron, and a coincidence
-rule for structural plasticity that is exactly the elimination game. The decoder is event-driven and exact. The new
-protocols answer the question a hardware reviewer asks first, "what if the chip cannot create synapses?", with
-measurements: relays flood a component that spans the whole graph (10^5 times the events on large-graph), element
-lists cut that to 10^2 to 10^3 times, and only growing synapses keep the cost at the filled graph's size. That turns
-structural plasticity from a modelling convenience into the reason the network is cheap. The precision study
-(12-bit weights lose nothing; 8 bits can lose 29 per cent on one network; `gbs-w8` learns under 8 bits) is the kind of
-analysis hardware papers usually skip.
+**What holds.** Vertex elimination with fill-in is a spiking network: one neuron per vertex, winner-take-all on the
+potential, and a coincidence rule that creates a synapse between two neurons that receive the same spike. In matrix
+form an elimination is a row read and the outer-product write W <- W OR r r^T that Hebbian learning performs, and the
+synapses it creates are exactly the fill-in. This is now shown at the level of spikes, not only claimed: the network
+runs in Brian2 with integer neurons, binary spikes, one inhibitory neuron and synapses that a coincidence creates, and
+on 200 random networks and on learned networks of small-graph, synth-1, medium-graph and synth-4 its firing order is
+the decoder's at every step (section 4.2). The three exact protocols are counted fairly now, and the separation that
+survives is the right one for hardware: growing synapses send 20 to 800 times fewer spikes than the best protocol
+with fixed synapses, at a cost in total work within a factor of 2 to 7. Propositions 3 to 5 make this precise: the
+spikes of a rollout are the edges of the filled graph; a rollout takes n(2B + 2 ceil(log2 n) + 4) time steps on any
+graph; and no exact implementation does fundamentally less work than m^2, because min-degree is one network of the
+family (Cummings, Fahrbach and Fatehpuria 2021).
 
-**Weak.** No chip was used, so there are no energy or latency numbers, and event counts are not energy on a clocked
-chip (METHOD 4 says so). The separation in section 4.1 is measured, not proved. Learning is a CPU-side outer loop
-(evolution strategies and node perturbation on one scalar per rollout), standard as rules go.
+**What does not.** No chip was used, and event counts are not energy. Learning runs off the network. The
+winner-take-all is communication too: its competition spikes outnumber the elimination spikes on sparse graphs. 14 of
+the 22 inputs are not a neuron's own measurement (the static inputs from a preprocessing of the whole graph, the twin
+share and the clique quota). The large instances were not simulated spike by spike.
 
-**Done in this round.** The relay decoder and the element-list decoder (`campaign/relay_snn.py`), their equivalence
-tests, the cost table of section 4.1, and an audit in the protocol that repeats the equivalence and the counts on
-test instances with the final networks.
+**Done today.** The Brian2 network and its two tests; the fair cost table with Propositions 3 to 5; the variant
+`gbs-local`, in which a neuron sees only the eight inputs it measures from its own spikes (at three minutes -92 on
+synth-1, +4,637 on synth-4 and -1,258 on synth-6 against the default, so locality costs little; phase A decides); the
+protocol's audit extended to Brian2 on four test instances after the campaign.
 
-**Left.** The step that would move this part from good to outstanding is one of: (a) a run on hardware with
-synaptic rewiring (structural plasticity has run in software on SpiNNaker, Bogdan et al. 2018; on a chip without it
-the filled graph can be pre-provisioned and gated, at the crossbar cost METHOD section 4 gives); or (b) a theorem: a lower bound on the spikes any
-fixed-synapse protocol with bounded memory per neuron needs for exact elimination, matching P2 or P3 on some family.
-The measured separation is the evidence such a theorem would explain. Neither is needed for the campaign.
+**What would raise it.** A run on a chip with synaptic rewiring (SpiNNaker 2, or Loihi 2 through Intel's research
+community), or a theorem: a lower bound on the spikes that any exact protocol with fixed synapses and bounded memory
+per neuron needs, which the measured factor of 20 to 800 suggests.
 
-## 3. Multi-objective optimisation
+## 2. Gradient-boosted trees
 
-**Strong.** The method treats the front as one problem per width, which is the right decomposition for this
-score, and the readout exploits it: every ordering is a tree decomposition, and every connected part with small
-bags is a torso, so one pass gives a point at every width. Hypervolume subset selection is exact (dynamic
-programming). The new certified ceiling is the first upper bound for this problem that depends on the width: five
-bounds per width, among them a new lemma (a set whose non-adjacent pairs are joined by w + 1 disjoint paths keeps at
-most w + 1 vertices in a torso of width w), all checked against exhaustive search. It proves some points optimal for
-their width: on small-graph the points at widths 0, 1 and 15; on large-graph the six points at widths 299 to 499.
+**What holds.** The thesis rule (results decide the centre) is applied as written. Inside SpikeTorso, regression
+trees in the neurons' potentials are a candidate that phase A switches on only if they win on at least 23 of 33
+development instances with no negative family median; on the three development checks they were inside the spread
+between seeds. Outside it, the July draft's GBDT work stands as what it is: GBDT-guided set-space growth reproducibly
+beats the same search without trees on two ESA instances, and the endpoint ranker reproducibly loses.
 
-**Weak.** On the medium family the ceiling is far above every method (gap 10 to 14 per cent) because nothing
-certifies the treewidth of its random part (lower bound 63 to 73, best widths found 229 to 294). On the small family
-the remaining gap sits at widths 2 to 14, where the bounds are near zero but the best heads hold hundreds of
-vertices. So "within 0.4 per cent of optimal" is true on small-graph and false as a family-wide statement for medium.
+**What does not.** The 8-to-0 results are reproducibility, not statistical evidence (section 0, item 6), and the growth
+did not generalise. Every ESA instance's best score now belongs to SpikeTorso (-1,829,920 / -1,749,709 / -5,501,599)
+and not to the GBDT branch (-1,829,917 / -1,746,936 / -5,485,240). With eight candidates in the phase-A rule, the
+chance that one passes by luck is at most 14 per cent; the rule says so.
 
-**Done in this round.** `bound_width.py` (packing, edge counting, connectivity, linked sets with max-flow pruning,
-exact grid recognition), the score cap at 501 handled, certificates written, an exhaustive-search test
-(`thesis300/tests/test_bound_width.py`), the development gap table, and the gap as a reported outcome of the campaign.
+**Verdict.** By the rule the thesis follows, it is centred on the spiking method. The GBDT work is a chapter of its own:
+what trees did for set-space growth, why trees inside the neurons did not help, and the endpoint ranker as a negative
+result.
 
-**Left.** Two bounds would tighten the ceiling where it is loose. For grid blocks, a vertex-isoperimetric argument
-(a separator of s < k vertices in a k x k grid cuts off at most s(s - 1) vertices; with the balanced-separator lemma
-this keeps at most 2(w + 1)^2 vertices of the grid in a torso of width w), worth an estimated two thousand of the
-seven thousand still open on small-graph. For random parts, expansion or spectral certificates of treewidth; on these
-graphs the low-degree vertices make the spectral gap small, so this is research, not a weekend's work. Exact
-per-width optima on a few small instances (by integer programming) would show how much of each gap is the bound's.
+## 3. Graph theory
 
-## 4. Gradient-boosted trees
+**What holds.** Propositions 1 and 2 (an ordering's tree decomposition holds a torso at width w wherever its
+elimination tree has a connected part of small bags, all widths in one pass) are correct, tested exhaustively on
+601,920 orderings, and used as a readout for the first time as far as the literature shows. Today a stronger version
+was proved and tested: **Proposition 6** packs several such parts around one central set of at most w + 1 vertices
+(56,370 stars on 2,000 random graphs, each confirmed by exact elimination; on stored submissions it adds up to 3,039 to
+a front; section 3.4). It is not in the frozen method.
 
-**Strong.** The trees' role was decided by results, as the thesis rule asks: regression trees in the neurons'
-potentials are an option that phase A switches on only if it beats the linear potential on at least 23 of 33
-instances with no negative family median. On the development ablations (three instances, one seed) trees were ahead
-on all three by 2 to 1,141, inside the spread between seeds (seed 2 of the plain method beat trees on two of the
-three), so the default stays linear and the rule, fixed in advance, will settle it on the campaign machine. The
-gradient-boosting work of this thesis that does show a controlled effect is elsewhere and untouched: on the branch
-`test/gbdt-novelty`, GBDT-guided growth in set space won 8 to 0 on medium-graph and 8 to 0 on large-graph against the
-same search without trees (equal pass budget, isolated pools, p = 0.0078 each), while a GBDT move-ranker for the
-endpoint lost (pooled 3 to 20, p = 0.00049), and both are reported.
+**What does not.** The bound on inseparable sets and the packing bound are not new (section 0). The literature on
+modulators measured on their torsos (Eiben, Ganian, Hamm and Kwon; Jansen, de Kroon and Wlodarczyk; Agrawal et al.;
+torso parameters, Dumas et al. 2026) and on tuning randomised greedy rules per instance (Gray and Kourtis) was missing
+and is now in section 7. The strongest baselines of the treewidth community were missing too: the two best solvers of
+PACE 2017 were run today. On small graphs the winner finds SpikeTorso's endpoint (the treewidth 15 of small-graph) and
+comes within 2,200 of its score with the readout; on the medium family both stop 18 to 33 widths higher; on the large
+family every method reaches the optimal endpoint (section 6.10). They run on every test instance in phase K.
 
-**Weak.** Inside SpikeTorso the trees have not earned their place, and the thesis should not imply they have. The
-best scores on all three ESA instances now belong to the spiking method, not to the GBDT-guided search (medium-graph:
--1,749,709 against the branch's -1,746,936).
+## 4. Multi-objective optimisation
 
-**Done in this round.** Nothing changed in the trees, deliberately: changing the phase-A rule after seeing
-development data would be a forking path.
+**What holds.** The front is one problem per width, and the readout uses that: every ordering gives a point at every
+width it can support, in one pass. Subset selection is exact. Leads are now split into the endpoint's box and the
+staircase: on the large family the whole lead is staircase, on the medium family mostly endpoint.
 
-**Left.** For the thesis text: a chapter on GBDT-guided set-space growth as a separate contribution, with its
-controlled ablations, and a short account of why trees inside the neurons did not help. A likely reason, not yet measured: the
-trees' only extra inputs are progress and target width, and the per-width specialists already condition on the target. A possible later study, not part of the campaign: distilling a learned spiking
-network into a small tree ensemble to explain which inputs decide the firing order.
+**What does not: the most important finding of this review.** A review has to ask what the learning adds over the
+simplest use of the readout. The answer was built today as the learning control `rgx`: min-fill and min-degree with
+random priorities, restarted, every ordering read by the same readout, nothing learned (the iterative greedy scheme of
+Kask, Gelfand, Otten and Dechter, 2011). At three CPU-minutes on the development set (section 6.4): on
+the 18 instances where it has run, SpikeTorso is ahead of the control on all 7 small instances (median 4,117) and all 3
+medium ones (median 14,275), where the control alone stays behind the 16-hour best of the nine (by a median 3,335 and
+437). On the large family the control alone beats the 16-hour best on all 8 instances, by a median 26,511, and
+SpikeTorso adds a median 4,340, ahead on 7 of 8: a margin of the size of the spread between two seeds. On large-graph
+the control reaches in three minutes a score ahead of the ESA leaderboard's first place. Most of SpikeTorso's advantage
+over the nine methods on the large family is therefore the readout's; on the small and medium families it is the
+learning's.
+The control now runs beside SpikeTorso in phases A, B, P and H, and the thesis reports the learning's contribution per
+family as a pre-registered outcome.
 
 ## 5. The problem's creator
 
-**Strong.** The score rewards the endpoint (85 to 99.8 per cent of it is the elimination width of the whole graph)
-and then a staircase of heads; the method's readout reads exactly that staircase. The test families come from the
-generators of the development instances with new seeds, the PACE family adds graphs no generator made, and the
-lock on the test set is enforced in code (`zeroshot300.py` refuses a test instance without the unlock file).
+**What holds.** The score rewards the endpoint and then a staircase of heads, and the method reads exactly that. The
+lock on the test set is enforced in code, and the hashes of every instance file are checked before anything runs.
 
-**Weak, found in this round.** small-graph is not a typical member of its family: it is eight square grids (8 x 8 to
-15 x 15) joined by a tree, its treewidth is exactly 15, while the generator of synth-1 to synth-3, synth-8 to synth-14
-and of the 100 small test instances makes one block of about 1,150 vertices with treewidth bound 5 and best width 10.
-This is why the networks frozen on small-graph do not transfer to the small family, and it means the small test
-family measures something different from the ESA small instance. The medium and large families are rewirings of one
-template each, so they test new graphs with old statistics.
+**What does not.** The test families are the generators' and claim no more (section 0, item 4). The PACE family is
+sparse and easy for treewidth solvers, so a second family of 58 harder graphs from the heuristic track of PACE 2017
+was frozen today (phase H). On easy graphs ties are likely and are counted as ties. The leaderboard values are those of
+13 October 2026 and are checked again on the day the results are written. Transfer has a limit that the families do not
+show: on 163 small real graphs with known treewidth, the frozen networks with local inputs lose to restarted greedy
+rules at equal rollouts on graphs of treewidth up to 10 (10 against 62) and win on graphs of treewidth above 30 (24
+against 4) (section 6.8).
 
-**Done in this round.** The structure is recorded (METHOD 6.8 and 6.9), the grid recognition gives small-graph's
-exact treewidth, and phase Z decodes the PACE family with all three frozen sets so that transfer to unfamiliar
-structure is measured, not assumed.
+## 6. Synthesis
 
-**Left.** An exploratory family outside the protocol, after the campaign, labelled as such: graphs built like
-small-graph (grids joined by a tree), random regular graphs and planar triangulations, to show where the method and
-the frozen networks stop working.
+**Centre.** Spiking, by the thesis's own rule: SpikeTorso has the best score on every development instance and every
+ESA instance, ahead of the GBDT branch, the nine methods of the OLA 2027 study and both PACE 2017 solvers.
 
-## 6. The orchestrator's synthesis
+**What the thesis can claim now, and on what.**
 
-**What the thesis is about.** The problem fixes the direction: the spiking method beats every other method on every
-development instance after minutes, so the thesis is centred on it, with the gradient-boosting work as a second,
-smaller contribution. Its core is one idea in three layers: elimination with fill-in is a spiking network with
-structural plasticity (exact, and the cheapest exact protocol), its decomposition is read as a whole front (exact,
-one pass), and what it learns is a rule for a family of graphs (frozen networks transfer). The certified ceilings
-say how much of each score is proved.
+| Claim | Evidence | Status |
+|---|---|---|
+| Vertex elimination is a spiking network whose fill-in is coincidence-driven structural plasticity, exact | decoder tests; Brian2 spike by spike, 200 random networks and 4 instances | shown |
+| Growing synapses save spikes (20 to 800 times), not total work (within 2 to 7 times of the best fixed protocol) | fair counts; Propositions 3 to 5 | shown, in simulation |
+| An ordering's decomposition holds a torso wherever its tree has small bags; stars around a central set too | Propositions 1, 2 and 6; exhaustive and random tests | shown |
+| SpikeTorso beats the nine methods of the OLA 2027 study at equal time | 33 of 33 development instances | the test set decides (primary outcome) |
+| Its learning adds to the readout | small and medium families, by far more than the spread between seeds; large family, by about that spread (18 instances so far) | the test set decides (learning control) |
+| It beats the treewidth community's solvers on the bi-objective score | six development instances | the test set decides (phase K) |
+| What it learns on one graph serves others | synthetic families and dense real graphs; not sparse ones | the test set decides (phase Z) |
 
-**Proposed chapters.** 1 Introduction. 2 Torso decompositions and the bi-objective score. 3 Torso extraction: the
-readout theorem and its algorithm. 4 Certified per-width ceilings and the linked-set lemma. 5 Gradient-boosted
-trees for set-space search (branch `test/gbdt-novelty`). 6 SpikeTorso: the spiking elimination network, its three
-exact protocols and their costs. 7 Learning: per-width specialists, plasticity and transfer. 8 The pre-registered
-campaign on 300 test instances and the PACE family. 9 Limitations and what hardware would need. Appendices: proofs,
-protocol, reproducibility.
-
-**Novelty, rated on the evidence so far** (10 is a result that changes a field; a strong thesis at a leading
-department typically has one contribution at 8 or more and several at 6 to 7):
+**Novelty.** On the scale used yesterday (10 changes a field; a strong thesis at a leading department has one
+contribution at 8 or more and several at 6 to 7):
 
 | Contribution | Rating | What would raise it |
 |---|---:|---|
-| Torso extraction as a readout (Propositions 1 and 2, one pass for all widths) | 7 | used by other methods in the campaign's readout controls (phase R) |
-| Spiking elimination with structural plasticity, exact decoder, three protocols and their measured separation | 7.5 | a lower-bound theorem for fixed synapses, or a hardware run: 8.5 |
-| Learning: per-width specialists with threshold plasticity | 5 | |
-| Frozen networks transferring within a family | 6.5 | holding on the test families (phase Z): 7.5 |
-| Certified per-width ceilings and the linked-set lemma | 6.5 | tighter medium bound; exact optima on small instances |
-| Results | 8 on development | the primary outcome on the test set: the thesis's main claim stands or falls there |
+| Spiking elimination with structural plasticity: formulation, exact decoder, spike-level simulation, three protocols, Propositions 3 to 5 | 7.5 | a chip, or a lower bound for fixed synapses: 8.5 |
+| Torso extraction as a readout, Propositions 1, 2 and 6 | 7 | Proposition 6 inside the method, and the readout taken up by others |
+| Learning: per-width threshold plasticity, and what it adds over restarts per family | 6 | a clear margin over the control on the test set |
+| Local-input networks that order unseen graphs (transfer as such is known) | 6 | holding on the test families and the hard PACE family |
+| Per-width certified ceilings for torso fronts | 6 | tighter bounds on the medium family |
+| Results under a pre-registered protocol with controls | 8 on development | the primary outcome, the learning control and phase K on the test set |
 
-Overall about 7.5 now. The two things that would carry it to 8 or more are not more tuning: the pre-registered test
-result, and a theorem (or a chip) behind the claim that structural plasticity is what makes spiking elimination
-cheap.
+Overall 7.5, with less margin than yesterday's 7.5. Two of yesterday's items lost ground (the bounds were not new; on
+the large family the readout, not the learning, carries the result) and two gained (the network is now shown spike by
+spike; the cost claims are now true and proved). The rating cannot be promised: it holds if the test set confirms the
+development results, including against the learning control on the small and medium families. It rises to about 8
+with Proposition 6 in a later version of the method and a lower bound or a chip behind the neuromorphic claim.
 
-**Risks.** The test families resemble the development ones, so a test win says less about other graphs (the PACE
-family and the exploratory family answer this in part). On the large synthetic family the start anchor alone
-already beats the 16-hour best on half the instances, so wins there must be read with the anchor beside them, as the
-protocol does. The ESA-instance comparisons are single runs. The medium ceiling is loose.
-
-**Run plan.** (1) Bring the branch `thesis/gbs-spiking` up to date on the Mac from the bundle and push it. (2) On the
-campaign server: install, phase A on the development set at 1 and 2 hours, apply the phase-A rule, record it in
-`DEVIATIONS.md`, freeze. (3) Unlock; run phase Z (about 3 CPU-hours) and compute the ceilings; start phases B, P,
-C, R, D, G with E alongside and the ESA long runs. Without phase F the campaign needs about 32,500 CPU-hours (48 days
-on 28 cores) and 1,332 GPU-hours. (4) Fill the tabs Thesis300 and Thesis300 data from `aggregate300.py` as levels
-complete; the development rows already there stay as the reference.
+**Risks.** The test families resemble the development ones; the PACE families answer that in part. On the large family
+a win is mostly the readout's, and the control shows it. The ESA-instance comparisons are single runs. The medium
+ceiling is loose. Two of the three competitors' methods are re-implementations.

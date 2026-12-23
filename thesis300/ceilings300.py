@@ -2,7 +2,7 @@
 """Certified per-width ceilings for the test and PACE instances (PROTOCOL.md, section 6, "Certified ceilings").
 
 Runs bound_width.py's bound on every instance once, after the unlock, and writes results/ceilings.json (ceiling,
-treewidth bound, per-width bounds) and results/ceilings_cert/<instance>.json (every clique and linked set).
+treewidth bound, per-width bounds) and results/ceilings_cert/<instance>.json (every clique and inseparable set).
 It reads only the graphs; no method runs. Before the unlock it accepts development instances only.
 
     python3 thesis300/ceilings300.py --all          # the 300 and the PACE family
@@ -31,7 +31,7 @@ def main():
     ap.add_argument("--all", action="store_true", help="every test and PACE instance")
     ap.add_argument("--out", default=os.path.join(C.RESULTS))
     a = ap.parse_args()
-    names = (list(C.TEST_ORDER) + list(C.PACE)) if a.all else a.instances
+    names = (list(C.TEST_ORDER) + list(C.PACE) + list(C.HARD)) if a.all else a.instances
     unlocked = os.path.exists(os.path.join(HERE, "state", "TEST_UNLOCKED"))
     if not unlocked and any(n in C._TEST_SET for n in names):
         raise SystemExit("the test set is locked (thesis300/unlock_test.sh): ceilings of test instances come after the unlock")

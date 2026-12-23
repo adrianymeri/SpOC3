@@ -1,0 +1,6 @@
+{"instance": "synth-1", "solver": "fc", "seconds": 180.0, "seed": 1, "cpu_s": 180.2, "wall_s": 190.6, "td_width": 14, "endpoint": 14, "score_end": -1823017, "score_readout": -1824003}
+{"instance": "synth-4", "solver": "fc", "seconds": 180.0, "seed": 1, "cpu_s": 180.1, "wall_s": 197.9, "td_width": 309, "endpoint": 309, "score_end": -1622458, "score_readout": -1647988}
+{"instance": "synth-6", "solver": "fc", "seconds": 180.0, "seed": 1, "cpu_s": 180.2, "wall_s": 299.4, "td_width": 499, "endpoint": 499, "score_end": -5208950, "score_readout": -5391438}
+{"instance": "small-graph", "solver": "fc", "seconds": 180.0, "seed": 1, "cpu_s": 180.1, "wall_s": 239.5, "td_width": 20, "endpoint": 20, "score_end": -1815719, "score_readout": -1823291}
+{"instance": "medium-graph", "solver": "fc", "seconds": 180.0, "seed": 1, "cpu_s": 180.1, "wall_s": 204.9, "td_width": 259, "endpoint": 259, "score_end": -1666693, "score_readout": -1708449}
+{"instance": "large-graph", "solver": "fc", "seconds": 180.0, "seed": 1, "cpu_s": 180.0, "wall_s": 307.6, "td_width": 499, "endpoint": 499, "score_end": -5184872, "score_readout": -5352082}
