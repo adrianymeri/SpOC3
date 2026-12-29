@@ -1,0 +1,902 @@
+{
+"date": "2026-12-28",
+"what": "brian_thr.py: Brian 2.11 against thr_engine.c and thr_spikes.py; identical: every firing, step degree, round, bid and time step",
+"runs": [
+{
+"graph": "random 0",
+"n": 37,
+"identical": true,
+"rounds": 37,
+"time_steps": 339,
+"bids_sent": 306
+},
+{
+"graph": "random 1",
+"n": 7,
+"identical": true,
+"rounds": 7,
+"time_steps": 235,
+"bids_sent": 8
+},
+{
+"graph": "random 2",
+"n": 16,
+"identical": true,
+"rounds": 16,
+"time_steps": 218,
+"bids_sent": 33
+},
+{
+"graph": "random 3",
+"n": 23,
+"identical": true,
+"rounds": 23,
+"time_steps": 239,
+"bids_sent": 58
+},
+{
+"graph": "random 4",
+"n": 39,
+"identical": true,
+"rounds": 35,
+"time_steps": 505,
+"bids_sent": 55
+},
+{
+"graph": "random 5",
+"n": 18,
+"identical": true,
+"rounds": 17,
+"time_steps": 211,
+"bids_sent": 29
+},
+{
+"graph": "random 6",
+"n": 13,
+"identical": true,
+"rounds": 13,
+"time_steps": 155,
+"bids_sent": 17
+},
+{
+"graph": "random 7",
+"n": 33,
+"identical": true,
+"rounds": 33,
+"time_steps": 319,
+"bids_sent": 126
+},
+{
+"graph": "random 8",
+"n": 31,
+"identical": true,
+"rounds": 28,
+"time_steps": 262,
+"bids_sent": 72
+},
+{
+"graph": "random 9",
+"n": 16,
+"identical": true,
+"rounds": 15,
+"time_steps": 165,
+"bids_sent": 28
+},
+{
+"graph": "random 10",
+"n": 38,
+"identical": true,
+"rounds": 33,
+"time_steps": 401,
+"bids_sent": 78
+},
+{
+"graph": "random 11",
+"n": 10,
+"identical": true,
+"rounds": 10,
+"time_steps": 70,
+"bids_sent": 14
+},
+{
+"graph": "random 12",
+"n": 24,
+"identical": true,
+"rounds": 23,
+"time_steps": 340,
+"bids_sent": 36
+},
+{
+"graph": "random 13",
+"n": 8,
+"identical": true,
+"rounds": 7,
+"time_steps": 113,
+"bids_sent": 9
+},
+{
+"graph": "random 14",
+"n": 12,
+"identical": true,
+"rounds": 9,
+"time_steps": 191,
+"bids_sent": 13
+},
+{
+"graph": "random 15",
+"n": 7,
+"identical": true,
+"rounds": 7,
+"time_steps": 102,
+"bids_sent": 9
+},
+{
+"graph": "random 16",
+"n": 29,
+"identical": true,
+"rounds": 17,
+"time_steps": 270,
+"bids_sent": 38
+},
+{
+"graph": "random 17",
+"n": 34,
+"identical": true,
+"rounds": 34,
+"time_steps": 379,
+"bids_sent": 40
+},
+{
+"graph": "random 18",
+"n": 19,
+"identical": true,
+"rounds": 16,
+"time_steps": 170,
+"bids_sent": 24
+},
+{
+"graph": "random 19",
+"n": 31,
+"identical": true,
+"rounds": 31,
+"time_steps": 402,
+"bids_sent": 59
+},
+{
+"graph": "random 20",
+"n": 11,
+"identical": true,
+"rounds": 10,
+"time_steps": 313,
+"bids_sent": 17
+},
+{
+"graph": "random 21",
+"n": 21,
+"identical": true,
+"rounds": 21,
+"time_steps": 232,
+"bids_sent": 102
+},
+{
+"graph": "random 22",
+"n": 12,
+"identical": true,
+"rounds": 10,
+"time_steps": 297,
+"bids_sent": 13
+},
+{
+"graph": "random 23",
+"n": 27,
+"identical": true,
+"rounds": 20,
+"time_steps": 291,
+"bids_sent": 40
+},
+{
+"graph": "random 24",
+"n": 12,
+"identical": true,
+"rounds": 12,
+"time_steps": 203,
+"bids_sent": 14
+},
+{
+"graph": "random 25",
+"n": 20,
+"identical": true,
+"rounds": 13,
+"time_steps": 274,
+"bids_sent": 24
+},
+{
+"graph": "random 26",
+"n": 28,
+"identical": true,
+"rounds": 28,
+"time_steps": 348,
+"bids_sent": 88
+},
+{
+"graph": "random 27",
+"n": 12,
+"identical": true,
+"rounds": 12,
+"time_steps": 130,
+"bids_sent": 13
+},
+{
+"graph": "random 28",
+"n": 23,
+"identical": true,
+"rounds": 22,
+"time_steps": 342,
+"bids_sent": 42
+},
+{
+"graph": "random 29",
+"n": 6,
+"identical": true,
+"rounds": 6,
+"time_steps": 228,
+"bids_sent": 7
+},
+{
+"graph": "random 30",
+"n": 13,
+"identical": true,
+"rounds": 13,
+"time_steps": 110,
+"bids_sent": 21
+},
+{
+"graph": "random 31",
+"n": 36,
+"identical": true,
+"rounds": 36,
+"time_steps": 296,
+"bids_sent": 82
+},
+{
+"graph": "random 32",
+"n": 26,
+"identical": true,
+"rounds": 26,
+"time_steps": 293,
+"bids_sent": 34
+},
+{
+"graph": "random 33",
+"n": 8,
+"identical": true,
+"rounds": 8,
+"time_steps": 105,
+"bids_sent": 9
+},
+{
+"graph": "random 34",
+"n": 20,
+"identical": true,
+"rounds": 16,
+"time_steps": 200,
+"bids_sent": 33
+},
+{
+"graph": "random 35",
+"n": 34,
+"identical": true,
+"rounds": 34,
+"time_steps": 284,
+"bids_sent": 69
+},
+{
+"graph": "random 36",
+"n": 10,
+"identical": true,
+"rounds": 10,
+"time_steps": 122,
+"bids_sent": 14
+},
+{
+"graph": "random 37",
+"n": 36,
+"identical": true,
+"rounds": 36,
+"time_steps": 293,
+"bids_sent": 75
+},
+{
+"graph": "random 38",
+"n": 21,
+"identical": true,
+"rounds": 21,
+"time_steps": 276,
+"bids_sent": 39
+},
+{
+"graph": "random 39",
+"n": 26,
+"identical": true,
+"rounds": 23,
+"time_steps": 264,
+"bids_sent": 37
+},
+{
+"graph": "random 40",
+"n": 36,
+"identical": true,
+"rounds": 34,
+"time_steps": 432,
+"bids_sent": 46
+},
+{
+"graph": "random 41",
+"n": 21,
+"identical": true,
+"rounds": 21,
+"time_steps": 174,
+"bids_sent": 41
+},
+{
+"graph": "random 42",
+"n": 7,
+"identical": true,
+"rounds": 7,
+"time_steps": 117,
+"bids_sent": 10
+},
+{
+"graph": "random 43",
+"n": 27,
+"identical": true,
+"rounds": 27,
+"time_steps": 363,
+"bids_sent": 28
+},
+{
+"graph": "random 44",
+"n": 30,
+"identical": true,
+"rounds": 21,
+"time_steps": 273,
+"bids_sent": 35
+},
+{
+"graph": "random 45",
+"n": 32,
+"identical": true,
+"rounds": 24,
+"time_steps": 330,
+"bids_sent": 59
+},
+{
+"graph": "random 46",
+"n": 26,
+"identical": true,
+"rounds": 20,
+"time_steps": 267,
+"bids_sent": 38
+},
+{
+"graph": "random 47",
+"n": 29,
+"identical": true,
+"rounds": 29,
+"time_steps": 212,
+"bids_sent": 116
+},
+{
+"graph": "random 48",
+"n": 36,
+"identical": true,
+"rounds": 36,
+"time_steps": 373,
+"bids_sent": 172
+},
+{
+"graph": "random 49",
+"n": 32,
+"identical": true,
+"rounds": 32,
+"time_steps": 356,
+"bids_sent": 92
+},
+{
+"graph": "random 50",
+"n": 28,
+"identical": true,
+"rounds": 27,
+"time_steps": 333,
+"bids_sent": 48
+},
+{
+"graph": "random 51",
+"n": 35,
+"identical": true,
+"rounds": 35,
+"time_steps": 356,
+"bids_sent": 47
+},
+{
+"graph": "random 52",
+"n": 21,
+"identical": true,
+"rounds": 16,
+"time_steps": 199,
+"bids_sent": 31
+},
+{
+"graph": "random 53",
+"n": 19,
+"identical": true,
+"rounds": 17,
+"time_steps": 248,
+"bids_sent": 21
+},
+{
+"graph": "random 54",
+"n": 7,
+"identical": true,
+"rounds": 5,
+"time_steps": 116,
+"bids_sent": 7
+},
+{
+"graph": "random 55",
+"n": 24,
+"identical": true,
+"rounds": 19,
+"time_steps": 224,
+"bids_sent": 32
+},
+{
+"graph": "random 56",
+"n": 36,
+"identical": true,
+"rounds": 33,
+"time_steps": 353,
+"bids_sent": 72
+},
+{
+"graph": "random 57",
+"n": 10,
+"identical": true,
+"rounds": 10,
+"time_steps": 142,
+"bids_sent": 11
+},
+{
+"graph": "random 58",
+"n": 18,
+"identical": true,
+"rounds": 16,
+"time_steps": 127,
+"bids_sent": 31
+},
+{
+"graph": "random 59",
+"n": 18,
+"identical": true,
+"rounds": 18,
+"time_steps": 185,
+"bids_sent": 26
+},
+{
+"graph": "random 60",
+"n": 24,
+"identical": true,
+"rounds": 23,
+"time_steps": 389,
+"bids_sent": 32
+},
+{
+"graph": "random 61",
+"n": 36,
+"identical": true,
+"rounds": 35,
+"time_steps": 427,
+"bids_sent": 93
+},
+{
+"graph": "random 62",
+"n": 30,
+"identical": true,
+"rounds": 29,
+"time_steps": 430,
+"bids_sent": 55
+},
+{
+"graph": "random 63",
+"n": 35,
+"identical": true,
+"rounds": 31,
+"time_steps": 425,
+"bids_sent": 100
+},
+{
+"graph": "random 64",
+"n": 34,
+"identical": true,
+"rounds": 34,
+"time_steps": 287,
+"bids_sent": 184
+},
+{
+"graph": "random 65",
+"n": 19,
+"identical": true,
+"rounds": 18,
+"time_steps": 265,
+"bids_sent": 29
+},
+{
+"graph": "random 66",
+"n": 30,
+"identical": true,
+"rounds": 16,
+"time_steps": 296,
+"bids_sent": 36
+},
+{
+"graph": "random 67",
+"n": 17,
+"identical": true,
+"rounds": 16,
+"time_steps": 284,
+"bids_sent": 19
+},
+{
+"graph": "random 68",
+"n": 18,
+"identical": true,
+"rounds": 15,
+"time_steps": 140,
+"bids_sent": 22
+},
+{
+"graph": "random 69",
+"n": 36,
+"identical": true,
+"rounds": 36,
+"time_steps": 373,
+"bids_sent": 55
+},
+{
+"graph": "random 70",
+"n": 27,
+"identical": true,
+"rounds": 23,
+"time_steps": 316,
+"bids_sent": 40
+},
+{
+"graph": "random 71",
+"n": 37,
+"identical": true,
+"rounds": 33,
+"time_steps": 325,
+"bids_sent": 89
+},
+{
+"graph": "random 72",
+"n": 29,
+"identical": true,
+"rounds": 19,
+"time_steps": 298,
+"bids_sent": 43
+},
+{
+"graph": "random 73",
+"n": 32,
+"identical": true,
+"rounds": 31,
+"time_steps": 334,
+"bids_sent": 43
+},
+{
+"graph": "random 74",
+"n": 13,
+"identical": true,
+"rounds": 13,
+"time_steps": 147,
+"bids_sent": 26
+},
+{
+"graph": "random 75",
+"n": 11,
+"identical": true,
+"rounds": 10,
+"time_steps": 267,
+"bids_sent": 11
+},
+{
+"graph": "random 76",
+"n": 36,
+"identical": true,
+"rounds": 32,
+"time_steps": 450,
+"bids_sent": 64
+},
+{
+"graph": "random 77",
+"n": 28,
+"identical": true,
+"rounds": 25,
+"time_steps": 411,
+"bids_sent": 33
+},
+{
+"graph": "random 78",
+"n": 20,
+"identical": true,
+"rounds": 16,
+"time_steps": 215,
+"bids_sent": 27
+},
+{
+"graph": "random 79",
+"n": 19,
+"identical": true,
+"rounds": 16,
+"time_steps": 185,
+"bids_sent": 26
+},
+{
+"graph": "random 80",
+"n": 37,
+"identical": true,
+"rounds": 37,
+"time_steps": 337,
+"bids_sent": 75
+},
+{
+"graph": "random 81",
+"n": 24,
+"identical": true,
+"rounds": 22,
+"time_steps": 290,
+"bids_sent": 25
+},
+{
+"graph": "random 82",
+"n": 17,
+"identical": true,
+"rounds": 17,
+"time_steps": 225,
+"bids_sent": 24
+},
+{
+"graph": "random 83",
+"n": 31,
+"identical": true,
+"rounds": 25,
+"time_steps": 296,
+"bids_sent": 47
+},
+{
+"graph": "random 84",
+"n": 39,
+"identical": true,
+"rounds": 32,
+"time_steps": 437,
+"bids_sent": 62
+},
+{
+"graph": "random 85",
+"n": 24,
+"identical": true,
+"rounds": 20,
+"time_steps": 312,
+"bids_sent": 35
+},
+{
+"graph": "random 86",
+"n": 13,
+"identical": true,
+"rounds": 11,
+"time_steps": 266,
+"bids_sent": 19
+},
+{
+"graph": "random 87",
+"n": 22,
+"identical": true,
+"rounds": 22,
+"time_steps": 254,
+"bids_sent": 87
+},
+{
+"graph": "random 88",
+"n": 19,
+"identical": true,
+"rounds": 14,
+"time_steps": 245,
+"bids_sent": 45
+},
+{
+"graph": "random 89",
+"n": 21,
+"identical": true,
+"rounds": 21,
+"time_steps": 247,
+"bids_sent": 22
+},
+{
+"graph": "random 90",
+"n": 22,
+"identical": true,
+"rounds": 14,
+"time_steps": 243,
+"bids_sent": 23
+},
+{
+"graph": "random 91",
+"n": 20,
+"identical": true,
+"rounds": 19,
+"time_steps": 283,
+"bids_sent": 37
+},
+{
+"graph": "random 92",
+"n": 14,
+"identical": true,
+"rounds": 11,
+"time_steps": 227,
+"bids_sent": 21
+},
+{
+"graph": "random 93",
+"n": 25,
+"identical": true,
+"rounds": 19,
+"time_steps": 232,
+"bids_sent": 28
+},
+{
+"graph": "random 94",
+"n": 7,
+"identical": true,
+"rounds": 6,
+"time_steps": 101,
+"bids_sent": 8
+},
+{
+"graph": "random 95",
+"n": 16,
+"identical": true,
+"rounds": 16,
+"time_steps": 140,
+"bids_sent": 36
+},
+{
+"graph": "random 96",
+"n": 18,
+"identical": true,
+"rounds": 16,
+"time_steps": 242,
+"bids_sent": 26
+},
+{
+"graph": "random 97",
+"n": 12,
+"identical": true,
+"rounds": 12,
+"time_steps": 100,
+"bids_sent": 29
+},
+{
+"graph": "random 98",
+"n": 31,
+"identical": true,
+"rounds": 31,
+"time_steps": 339,
+"bids_sent": 135
+},
+{
+"graph": "random 99",
+"n": 16,
+"identical": true,
+"rounds": 12,
+"time_steps": 229,
+"bids_sent": 17
+},
+{
+"graph": "small-graph",
+"n": 1357,
+"identical": true,
+"rounds": 323,
+"time_steps": 6403,
+"bids_sent": 2346
+},
+{
+"graph": "small-graph",
+"n": 1357,
+"identical": true,
+"rounds": 1129,
+"time_steps": 12170,
+"bids_sent": 1821
+},
+{
+"graph": "synth-1",
+"n": 1357,
+"identical": true,
+"rounds": 324,
+"time_steps": 6483,
+"bids_sent": 2115
+},
+{
+"graph": "synth-1",
+"n": 1357,
+"identical": true,
+"rounds": 1267,
+"time_steps": 14196,
+"bids_sent": 1788
+},
+{
+"graph": "medium-graph",
+"n": 1399,
+"identical": true,
+"rounds": 1053,
+"time_steps": 14399,
+"bids_sent": 7111
+},
+{
+"graph": "medium-graph",
+"n": 1399,
+"identical": true,
+"rounds": 745,
+"time_steps": 10628,
+"bids_sent": 6036
+},
+{
+"graph": "synth-4",
+"n": 1399,
+"identical": true,
+"rounds": 777,
+"time_steps": 10077,
+"bids_sent": 16590
+},
+{
+"graph": "synth-4",
+"n": 1399,
+"identical": true,
+"rounds": 775,
+"time_steps": 10609,
+"bids_sent": 4084
+},
+{
+"graph": "large-graph",
+"n": 2426,
+"identical": true,
+"rounds": 1378,
+"time_steps": 17764,
+"bids_sent": 36944
+},
+{
+"graph": "large-graph",
+"n": 2426,
+"identical": true,
+"rounds": 1511,
+"time_steps": 18757,
+"bids_sent": 33188
+},
+{
+"graph": "synth-6",
+"n": 2426,
+"identical": true,
+"rounds": 1449,
+"time_steps": 18478,
+"bids_sent": 37157
+},
+{
+"graph": "synth-6",
+"n": 2426,
+"identical": true,
+"rounds": 1493,
+"time_steps": 19069,
+"bids_sent": 37819
+}
+]
+}

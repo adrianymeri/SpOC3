@@ -1,0 +1,21 @@
+ADDENDUM-N outcomes, 106 stored level submissions, levels [60, 180, 600] CPU-s
+engine re-score: 106 submissions recomputed from their decision vectors, 0 mismatches
+
+PRIMARY OUTCOME: no test instance has both runs at 600 CPU-s yet
+
+--- 60 CPU-s
+development              SpikeTorso-N vs control: 11/0/1 of 12, median lead +0.205 % [-0.053, +0.544], sign test (one-sided) p = 0.00317, Holm 0.0127
+development              SpikeTorso-N vs SpikeTorso: 8/0/4 of 12, median lead +0.026 % [-0.084, +0.461], sign test (two-sided) p = 0.388, Holm 0.775
+development              SpikeTorso-N vs SpikeTorso-N one by one: 8/0/4 of 12, median lead +0.008 % [-0.090, +0.131], sign test (two-sided) p = 0.388, Holm 0.775
+development              SpikeTorso vs control: 9/0/3 of 12, median lead +0.111 % [-0.147, +0.235], sign test (one-sided) p = 0.073, Holm 0.219
+
+--- 180 CPU-s
+development              SpikeTorso-N vs control: 12/0/0 of 12, median lead +0.208 % [+0.006, +0.689], sign test (one-sided) p = 0.000244, Holm 0.000977
+development              SpikeTorso-N vs SpikeTorso: 8/0/4 of 12, median lead +0.015 % [-0.104, +0.673], sign test (two-sided) p = 0.388, Holm 0.775
+development              SpikeTorso-N vs SpikeTorso-N one by one: 7/0/5 of 12, median lead +0.002 % [-0.013, +0.104], sign test (two-sided) p = 0.774, Holm 0.775
+development              SpikeTorso vs control: 11/0/1 of 12, median lead +0.124 % [-0.012, +0.232], sign test (one-sided) p = 0.00317, Holm 0.00952
+
+--- 600 CPU-s
+development              SpikeTorso-N vs control: 5/0/0 of 5, median lead +0.036 % [+0.004, +0.720], sign test (one-sided) p = 0.0312, Holm 0.0312
+
+development              SpikeTorso-N per rollout: rounds / n 0.608 [0.479, 0.689]; time steps / n 6.5 with the neurons of a round firing together, 7.6 one after another; 11.5 times fewer than the same network under a winner-take-all [8.7, 14.5] (12 runs)

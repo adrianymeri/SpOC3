@@ -1,0 +1,74 @@
+instance,rule,seed,CPU-seconds,score,endpoint width,rounds per rollout,"time steps per rollout, together (*)",one by one (*)
+synth-1,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,60,-1828572,10,815.7,8620,10244
+synth-1,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,120,-1828575,10,761.9,8046,9832
+synth-1,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,60,-1828561,10,877.9,11054,12492
+synth-1,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,120,-1828569,10,786.2,10141,11854
+synth-1,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,60,-1828371,11,912.2,14108,15442
+synth-1,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,120,-1828372,11,853.0,12905,14417
+synth-1,"falling threshold: step 1 synapse, jump 1 step, falls linearly",1,60,-1828127,11,780.8,4692,6421
+synth-1,"falling threshold: step 1 synapse, jump 1 step, falls linearly",1,120,-1828135,11,742.0,4453,6298
+synth-1,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,60,-1828507,11,906.8,19048,20399
+synth-1,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,120,-1828628,10,967.8,20296,21463
+synth-1,"falling threshold: step 1 synapse, jump 4 steps, falls linearly",1,60,-1828516,10,753.6,6792,8603
+synth-1,"falling threshold: step 1 synapse, jump 4 steps, falls linearly",1,120,-1828517,10,567.0,5122,7492
+synth-1,"first design: window 0.01, bit-serial comparisons",1,60,-1828659,10,948.6,,
+synth-1,"first design: window 0.01, bit-serial comparisons",1,120,-1828663,10,816.7,,
+synth-2,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,60,-1828580,10,1012.1,10508,11542
+synth-2,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,120,-1828584,10,907.3,9403,10752
+synth-2,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,60,-1828534,10,1026.7,12629,13620
+synth-2,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,120,-1828541,10,919.7,11349,12661
+synth-2,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,60,-1828575,10,1046.0,15688,16620
+synth-2,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,120,-1828583,10,981.3,14441,15568
+synth-2,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,60,-1828578,10,994.1,20866,21955
+synth-2,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,120,-1828579,10,909.4,19080,20423
+synth-2,"first design: window 0.01, bit-serial comparisons",1,60,-1828348,11,751.6,,
+synth-2,"first design: window 0.01, bit-serial comparisons",1,120,-1828579,10,895.2,,
+synth-4,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,60,-1672595,304,753.2,8390,10328
+synth-4,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,120,-1676246,302,747.3,8439,10394
+synth-4,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,60,-1675841,302,796.5,10419,12227
+synth-4,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,120,-1683702,287,812.2,10963,12723
+synth-4,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,60,-1672890,302,865.8,15092,16692
+synth-4,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,120,-1673637,302,875.6,16660,18230
+synth-4,"falling threshold: step 1 synapse, jump 1 step, falls linearly",1,60,-1668560,310,759.5,4687,6606
+synth-4,"falling threshold: step 1 synapse, jump 1 step, falls linearly",1,120,-1672387,310,760.7,4752,6667
+synth-4,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,60,-1673732,302,746.8,15680,17637
+synth-4,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,120,-1678056,295,813.8,17096,18852
+synth-4,"falling threshold: step 1 synapse, jump 4 steps, falls linearly",1,60,-1674872,301,766.7,6932,8829
+synth-4,"falling threshold: step 1 synapse, jump 4 steps, falls linearly",1,120,-1676253,301,762.3,6888,8798
+synth-4,"first design: window 0.01, bit-serial comparisons",1,60,-1679522,291,828.1,,
+synth-4,"first design: window 0.01, bit-serial comparisons",1,120,-1681510,291,819.7,,
+synth-5,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,60,-1682729,287,1028.2,12614,13726
+synth-5,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,120,-1683511,286,992.1,12201,13422
+synth-5,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,60,-1683399,286,912.3,14216,15676
+synth-5,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,120,-1684873,284,905.5,13837,15317
+synth-5,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,60,-1681862,289,995.6,23488,24698
+synth-5,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,120,-1683047,287,1026.1,25404,26523
+synth-5,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,60,-1682678,287,889.2,18750,20279
+synth-5,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,120,-1683936,287,779.8,16428,18285
+synth-5,"first design: window 0.01, bit-serial comparisons",1,60,-1682047,285,790.1,,
+synth-5,"first design: window 0.01, bit-serial comparisons",1,120,-1683322,285,806.7,,
+synth-6,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,60,-5449234,499,1254.4,13525,17040
+synth-6,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,120,-5450073,499,1182.3,12779,16510
+synth-6,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,60,-5448199,499,1312.4,16693,20034
+synth-6,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,120,-5448610,499,1248.7,15873,19405
+synth-6,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,60,-5447294,499,1383.8,21995,25122
+synth-6,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,120,-5450129,499,1324.2,21273,24578
+synth-6,"falling threshold: step 1 synapse, jump 1 step, falls linearly",1,60,-5446148,499,1335.1,8097,11370
+synth-6,"falling threshold: step 1 synapse, jump 1 step, falls linearly",1,120,-5449323,499,1285.2,7805,11227
+synth-6,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,60,-5449705,499,1302.2,27393,30764
+synth-6,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,120,-5451019,499,1318.8,27733,31055
+synth-6,"falling threshold: step 1 synapse, jump 4 steps, falls linearly",1,60,-5449278,499,1217.1,11008,14635
+synth-6,"falling threshold: step 1 synapse, jump 4 steps, falls linearly",1,120,-5449833,499,1149.8,10410,14238
+synth-6,"first design: window 0.01, bit-serial comparisons",1,60,-5448832,499,1258.8,,
+synth-6,"first design: window 0.01, bit-serial comparisons",1,120,-5449164,499,1228.7,,
+synth-7,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,60,-5455237,499,1247.1,13339,16876
+synth-7,"adaptive threshold: step 1 synapse, jump 16 synapses, halving",1,120,-5456038,499,1177.5,12641,16386
+synth-7,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,60,-5456756,499,1407.7,17958,21013
+synth-7,"adaptive threshold: step 1/2 synapse, jump 16 synapses, halving",1,120,-5456925,499,1385.2,17593,20715
+synth-7,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,60,-5454088,499,1563.8,24936,27522
+synth-7,"adaptive threshold: step 1/4 synapse, jump 16 synapses, halving",1,120,-5455892,499,1474.2,23663,26518
+synth-7,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,60,-5455207,499,1199.6,25274,28954
+synth-7,"falling threshold: step 1 synapse, jump 16 steps, falls linearly",1,120,-5456230,499,1183.0,24935,28664
+synth-7,"first design: window 0.01, bit-serial comparisons",1,60,-5455259,499,1263.4,,
+synth-7,"first design: window 0.01, bit-serial comparisons",1,120,-5457706,499,1203.1,,
+(*) first accounting: five steps per round; the search for the first level and repeated echoes were not charged yet

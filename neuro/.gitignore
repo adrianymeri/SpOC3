@@ -1,0 +1,13 @@
+# built libraries, runs and state are local to a machine
+*.so
+*.tmp.*
+__pycache__/
+/runs/
+/trial_runs/
+/state/
+/results/
+# development runs: the submissions, logs and curves are kept; checkpoints are not
+dev/**/ckpt.pkl
+dev/**/ckpt.prev.pkl
+dev/**/heartbeat
+dev/**/lock

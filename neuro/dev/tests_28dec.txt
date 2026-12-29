@@ -1,0 +1,82 @@
+neuro/tests/run_all.sh on 28 December 2026 (Linux x86-64, gcc 13.3, Python 3.13, numpy 2.5.3, Brian 2.11.0)
+
+building for Linux x86_64 with cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+built: /home/claude/v2/work/neuro/../campaign/engine/libtorso.so /home/claude/v2/work/neuro/../campaign/engine/libgbs.so /home/claude/v2/work/neuro/libpar.so /home/claude/v2/work/neuro/libthr.so
+== test_theory
+Propositions 9, 11 and Corollary 10: 94,080 orderings of 92 random graphs, rounds = levels of the tree, same filled graph, fewest rounds = treedepth
+Proposition 9: 400 random orderings of graphs with 8 to 40 vertices
+Proposition 12: 600 networks with changing potentials, rounds >= height of the tree (58 with strictly more)
+Proposition 13: paths of 2 to 9 vertices by exhaustive search, constructions up to 1,000 vertices
+Proposition 17: the growing network's rounds, the hidden bit, and what a fixed network can know after t time steps
+Proposition 8': 64 graphs, the spikes of the growing network, and the hidden bits read from the step degrees
+Jess and Kees: 140 chordal graphs with 4 to 8 vertices, every perfect elimination ordering tried
+
+0 failures
+== test_threshold
+random graphs: 400 of 400 rollouts agree with the spike-by-spike model in every neuron, round, synapse, bid and time step [5s]
+    small-graph: 4 of 4 networks [2s]
+    synth-1: 4 of 4 networks [2s]
+    medium-graph: 4 of 4 networks [7s]
+    synth-4: 4 of 4 networks [8s]
+    synth-6: 4 of 4 networks [68s]
+Proposition 16: 5296 graphs, every round fires neurons of smallest degree, exactly 5 R + K - (smallest degree) time steps
+
+0 failures
+== test_par_decoder
+random graphs: 300 of 300 rollouts identical to the plain reference (ordering, step degrees, round of every vertex) [1s]
+Proposition 9 on the engine: 138 orderings; rounds = height of the tree, every vertex in the round of its level, same step degrees, same tree [1s]
+    small-graph: n = 1357, a min-degree ordering of width 26 runs in 95 rounds
+    synth-1: n = 1357, a min-degree ordering of width 19 runs in 136 rounds
+    medium-graph: n = 1399, a min-degree ordering of width 276 runs in 463 rounds
+    synth-4: n = 1399, a min-degree ordering of width 336 runs in 556 rounds
+    large-graph: n = 2426, a min-degree ordering of width 499 runs in 900 rounds
+    synth-6: n = 2426, a min-degree ordering of width 499 runs in 896 rounds
+    small-graph, local, network 0 (1357 neurons): window inf: 49 rounds, width 21; window 0.02: 154 rounds, width 21; window 0: 1356 rounds, width 21
+    small-graph, local, network 1 (1357 neurons): window inf: 44 rounds, width 23; window 0.02: 179 rounds, width 21; window 0: 1357 rounds, width 21
+    small-graph, all inputs, network 0 (1357 neurons): window inf: 55 rounds, width 21; window 0.02: 151 rounds, width 20; window 0: 1357 rounds, width 21
+    small-graph, all inputs, network 1 (1357 neurons): window inf: 92 rounds, width 22; window 0.02: 279 rounds, width 21; window 0: 1357 rounds, width 22
+    synth-1, local, network 0 (1357 neurons): window inf: 66 rounds, width 27; window 0.02: 150 rounds, width 21; window 0: 1357 rounds, width 18
+    synth-1, local, network 1 (1357 neurons): window inf: 78 rounds, width 30; window 0.02: 191 rounds, width 19; window 0: 1357 rounds, width 19
+    synth-1, all inputs, network 0 (1357 neurons): window inf: 64 rounds, width 26; window 0.02: 157 rounds, width 20; window 0: 1357 rounds, width 16
+    synth-1, all inputs, network 1 (1357 neurons): window inf: 99 rounds, width 26; window 0.02: 269 rounds, width 28; window 0: 1357 rounds, width 27
+    medium-graph, local, network 0 (1399 neurons): window inf: 342 rounds, width 277; window 0.02: 624 rounds, width 274; window 0: 1399 rounds, width 283
+    medium-graph, local, network 1 (1399 neurons): window inf: 456 rounds, width 285; window 0.02: 673 rounds, width 284; window 0: 1398 rounds, width 292
+    medium-graph, all inputs, network 0 (1399 neurons): window inf: 333 rounds, width 285; window 0.02: 598 rounds, width 271; window 0: 1399 rounds, width 271
+    medium-graph, all inputs, network 1 (1399 neurons): window inf: 333 rounds, width 279; window 0.02: 725 rounds, width 286; window 0: 1399 rounds, width 277
+    synth-4, local, network 0 (1399 neurons): window inf: 372 rounds, width 321; window 0.02: 641 rounds, width 311; window 0: 1399 rounds, width 311
+    synth-4, local, network 1 (1399 neurons): window inf: 526 rounds, width 328; window 0.02: 672 rounds, width 330; window 0: 1398 rounds, width 323
+    synth-4, all inputs, network 0 (1399 neurons): window inf: 571 rounds, width 336; window 0.02: 642 rounds, width 317; window 0: 1399 rounds, width 317
+    synth-4, all inputs, network 1 (1399 neurons): window inf: 369 rounds, width 339; window 0.02: 716 rounds, width 320; window 0: 1399 rounds, width 331
+development instances against the plain reference [43s]
+window 0: 60 rollouts without ties identical to the campaign's decoder [0s]
+the shortest tree of a decomposition: 200 orderings, identical to the plain version, no edge outside the filled graph, never wider or taller than the ordering itself (shorter on 195) [4s]
+
+0 failures
+== test_chip
+random graphs: 160 of 160 rollouts, the same neurons fire in the same rounds [1s]
+    small-graph (n = 1357), window 0.03: 117 rounds, 16,824 time steps (one neuron per cycle: 119,416), competition deliveries 600,228, elimination deliveries 7,408, identical: True [0s]
+    small-graph (n = 1357), window inf: 50 rounds, 6,271 time steps (one neuron per cycle: 119,416), competition deliveries 2,033,385, elimination deliveries 7,519, identical: True [0s]
+    synth-1 (n = 1357), window 0.03: 124 rounds, 17,587 time steps (one neuron per cycle: 119,416), competition deliveries 632,465, elimination deliveries 8,081, identical: True [0s]
+    synth-1 (n = 1357), window inf: 69 rounds, 7,107 time steps (one neuron per cycle: 119,416), competition deliveries 2,867,955, elimination deliveries 8,685, identical: True [0s]
+    medium-graph (n = 1399), window 0.03: 610 rounds, 70,687 time steps (one neuron per cycle: 123,112), competition deliveries 89,304,685, elimination deliveries 78,999, identical: True [1s]
+    medium-graph (n = 1399), window inf: 336 rounds, 18,981 time steps (one neuron per cycle: 123,112), competition deliveries 238,119,027, elimination deliveries 77,115, identical: True [2s]
+    synth-4 (n = 1399), window 0.03: 623 rounds, 72,104 time steps (one neuron per cycle: 123,112), competition deliveries 119,623,832, elimination deliveries 104,464, identical: True [1s]
+    synth-4 (n = 1399), window inf: 574 rounds, 29,453 time steps (one neuron per cycle: 123,112), competition deliveries 805,529,309, elimination deliveries 102,676, identical: True [4s]
+counter protocol on random graphs: 240 of 240 executions fire level r of the elimination tree in round r, with the ordering's step degrees and fill-in and no competition spike [1s]
+    small-graph, min-degree ordering: width 24, 82 rounds, 384 time steps with spikes that carry their source, 4,153 without (one neuron at a time: 5,428), identical: True [0s]
+    small-graph, its shortest execution: width 24, 53 rounds, 270 time steps with spikes that carry their source, 4,124 without (one neuron at a time: 5,428), identical: True [0s]
+    synth-1, min-degree ordering: width 19, 208 rounds, 855 time steps with spikes that carry their source, 4,279 without (one neuron at a time: 5,428), identical: True [0s]
+    synth-1, its shortest execution: width 19, 133 rounds, 566 time steps with spikes that carry their source, 4,204 without (one neuron at a time: 5,428), identical: True [0s]
+    medium-graph, min-degree ordering: width 276, 455 rounds, 1,929 time steps with spikes that carry their source, 4,652 without (one neuron at a time: 5,596), identical: True [0s]
+    medium-graph, its shortest execution: width 276, 316 rounds, 1,500 time steps with spikes that carry their source, 4,513 without (one neuron at a time: 5,596), identical: True [0s]
+    synth-4, min-degree ordering: width 330, 554 rounds, 2,298 time steps with spikes that carry their source, 4,751 without (one neuron at a time: 5,596), identical: True [0s]
+    synth-4, its shortest execution: width 330, 369 rounds, 1,743 time steps with spikes that carry their source, 4,566 without (one neuron at a time: 5,596), identical: True [0s]
+
+0 failures
+== the network with one adaptive threshold in Brian 2
+random graphs: 30 of 30 networks agree in every firing, step degree, round, bid and time step
+0 differences
+== the campaign's own tests still pass (its decoder, readout and stars are untouched)
+  [ok]   test_gbs_decoder
+  [ok]   test_gbs_extract
+  [ok]   test_gbs_star
