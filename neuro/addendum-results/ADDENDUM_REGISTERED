@@ -1,0 +1,28 @@
+{
+ "commit": "aad7aaef0968a8d84804f44300495e4cad209c56",
+ "date": "2026-12-29 01:09:23 +0100",
+ "machine": "Darwin arm64 arm",
+ "python": "3.12.0",
+ "numpy": "1.26.3",
+ "sha256": {
+  "ADDENDUM-N.md": "b776e592015ca923a0dc90c91b5f7b5b9654d5656cf66c24f14ab6ed9e007b6d",
+  "analyze_n.py": "36e3b52a05616631ce7f14661f000f6fd9d9470c226688c8e758214f543f375b",
+  "run_addendum.py": "054d555cd9d5049bb27bacd3d76980e155d33501f5c2dd56bfd42ee2e63cfb97",
+  "run_n.py": "20eb78f32c82c16a709aa04a585408380596d728507e3df2a9105c28e10a4c9e",
+  "methods_nm.py": "fad9dfc8a6057daef9a14d60b1517427f2edb9559e937d70ad0a48ad0920f23f",
+  "par_engine.c": "a14285d2c8c8a87657fdf436f7beb33f8550d9d5d7cef6f9bfc3bf9d59de5c4c",
+  "par_engine.py": "b3cdb9a4451114471bf13e68351a70bfa1eb7feb13d328dd03235070ed7cc2b0",
+  "thr_engine.c": "9a3c9c29960359e1ecee2aa1a19eb81081994db2fa73a0d535440d8b148e8acd",
+  "thr_engine.py": "8f616bdf8fafbe3e23d0832ac29a934f8c7c446c829878810eb138482438e2bc",
+  "thr_spikes.py": "4e46fc4dcdfb7d3c61c000a457a0a4c42265c676504b7c904a0af7e8d700757c",
+  "brian_thr.py": "64d8647d954e78efd5fc5bea296cb87415c32ed6e7e46b000b3ec7eca5e68ca5",
+  "chip.py": "45930d0caefcfdbfdaf6e2f358abfcabf0ec8a24c479a573fd58895ddf9a9e52",
+  "energy.py": "493773c76bc01f21853fc2fc589d023cfe5860b451c0f3df7b696b32993866d4",
+  "resources.py": "d0f18254d58fe6101707508b3a26ed74bced0b88cd1d6d8e6f345296d871b1c9",
+  "depth.py": "a59b00668b8ba9ea430474d443fd8484b1d1baf11c53e4b51e26592eaec9401d",
+  "ref_par.py": "a307a5282f64c47f3d757e8ac21b93008c3ce5656b691360024f629ebd143b34",
+  "build.sh": "38d18030c3764ad55c0373e8055cb7e09d6abfeeb7e1a939b07f0286e6a7f811",
+  "ensure_built.py": "e597c2e378dcb9303ebfe30d5f7863df0e8e1bd4adbd7b34889d03a48465c8a4"
+ },
+ "campaign_test_scores_seen": "none: registered before any test-set score of the campaign was looked at"
+}

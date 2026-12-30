@@ -1,0 +1,105 @@
+ADDENDUM-N outcomes, 5268 stored level submissions, levels [60, 180, 600] CPU-s
+engine re-score: 5268 submissions recomputed from their decision vectors, 0 mismatches
+esa_eval re-score: 308 submissions of the fixed sample, 0 mismatches
+
+PRIMARY OUTCOME (600 CPU-s, test set): SpikeTorso-N better than the learning control on 288 of 300 instances (0 ties, 12 worse); exact one-sided sign test p = 4.55e-70; median lead +0.222 %
+
+--- 60 CPU-s
+development              SpikeTorso-N vs control: 24/0/9 of 33, median lead +0.218 % [-0.113, +0.575], sign test (one-sided) p = 0.00677, Holm 0.088
+development              SpikeTorso-N vs SpikeTorso: 23/0/10 of 33, median lead +0.005 % [-0.148, +0.487], sign test (two-sided) p = 0.0351, Holm 0.351
+development              SpikeTorso-N vs SpikeTorso-N one by one: 19/0/14 of 33, median lead +0.001 % [-0.578, +0.338], sign test (two-sided) p = 0.487, Holm 1
+development              SpikeTorso vs control: 22/0/11 of 33, median lead +0.070 % [-0.124, +0.259], sign test (one-sided) p = 0.0401, Holm 0.351
+small                    SpikeTorso-N vs control: 100/0/0 of 100, median lead +0.233 % [+0.179, +0.277], sign test (one-sided) p = 7.89e-31, Holm 2.13e-29
+small                    SpikeTorso-N vs SpikeTorso: 55/1/44 of 100, median lead +0.000 % [-0.036, +0.014], sign test (two-sided) p = 0.315, Holm 1
+small                    SpikeTorso-N vs SpikeTorso-N one by one: 76/1/23 of 100, median lead +0.002 % [-0.025, +0.081], sign test (two-sided) p = 8.53e-08, Holm 1.54e-06
+small                    SpikeTorso vs control: 100/0/0 of 100, median lead +0.234 % [+0.179, +0.273], sign test (one-sided) p = 7.89e-31, Holm 2.13e-29
+medium                   SpikeTorso-N vs control: 89/0/11 of 100, median lead +0.374 % [-0.100, +0.734], sign test (one-sided) p = 1.27e-16, Holm 3.05e-15
+medium                   SpikeTorso-N vs SpikeTorso: 77/0/23 of 100, median lead +0.257 % [-0.233, +0.675], sign test (two-sided) p = 5.51e-08, Holm 1.05e-06
+medium                   SpikeTorso-N vs SpikeTorso-N one by one: 52/0/48 of 100, median lead +0.008 % [-0.630, +0.590], sign test (two-sided) p = 0.764, Holm 1
+medium                   SpikeTorso vs control: 87/0/13 of 100, median lead +0.101 % [-0.122, +0.556], sign test (one-sided) p = 6.56e-15, Holm 1.44e-13
+large                    SpikeTorso-N vs control: 52/0/48 of 100, median lead +0.001 % [-0.105, +0.092], sign test (one-sided) p = 0.382, Holm 1
+large                    SpikeTorso-N vs SpikeTorso: 57/0/43 of 100, median lead +0.004 % [-0.105, +0.091], sign test (two-sided) p = 0.193, Holm 1
+large                    SpikeTorso-N vs SpikeTorso-N one by one: 61/0/39 of 100, median lead +0.007 % [-0.099, +0.095], sign test (two-sided) p = 0.0352, Holm 0.351
+large                    SpikeTorso vs control: 40/0/60 of 100, median lead -0.004 % [-0.055, +0.068], sign test (one-sided) p = 0.982, Holm 1
+test set                 SpikeTorso-N vs control: 241/0/59 of 300, median lead +0.222 % [-0.105, +0.734], sign test (one-sided) p = 1.46e-27, Holm 1.46e-27
+test set                 SpikeTorso-N vs SpikeTorso: 189/1/110 of 300, median lead +0.002 % [-0.233, +0.675], sign test (two-sided) p = 5.74e-06, Holm 9.18e-05
+test set                 SpikeTorso-N vs SpikeTorso-N one by one: 189/1/110 of 300, median lead +0.003 % [-0.630, +0.590], sign test (two-sided) p = 5.74e-06, Holm 9.18e-05
+test set                 SpikeTorso vs control: 227/0/73 of 300, median lead +0.101 % [-0.122, +0.556], sign test (one-sided) p = 7.62e-20, Holm 1.91e-18
+PACE exact               SpikeTorso-N vs control: 23/0/10 of 33, median lead +0.020 % [-0.035, +0.404], sign test (one-sided) p = 0.0175, Holm 0.193
+PACE exact               SpikeTorso-N vs SpikeTorso: 6/0/27 of 33, median lead -0.015 % [-0.181, +0.075], sign test (two-sided) p = 0.000324, Holm 0.00454
+PACE exact               SpikeTorso-N vs SpikeTorso-N one by one: 15/0/18 of 33, median lead -0.001 % [-0.080, +0.080], sign test (two-sided) p = 0.728, Holm 1
+PACE exact               SpikeTorso vs control: 32/1/0 of 33, median lead +0.048 % [+0.000, +0.328], sign test (one-sided) p = 2.33e-10, Holm 4.66e-09
+PACE heuristic           SpikeTorso-N vs control: 54/1/3 of 58, median lead +0.502 % [-0.088, +4.014], sign test (one-sided) p = 2.15e-13, Holm 4.5e-12
+PACE heuristic           SpikeTorso-N vs SpikeTorso: 9/1/48 of 58, median lead -0.128 % [-0.902, +0.403], sign test (two-sided) p = 1.52e-07, Holm 2.58e-06
+PACE heuristic           SpikeTorso-N vs SpikeTorso-N one by one: 39/1/18 of 58, median lead +0.060 % [-0.258, +1.331], sign test (two-sided) p = 0.00751, Holm 0.0901
+PACE heuristic           SpikeTorso vs control: 56/1/1 of 58, median lead +0.677 % [-0.002, +4.006], sign test (one-sided) p = 4.02e-16, Holm 9.26e-15
+
+--- 180 CPU-s
+development              SpikeTorso-N vs control: 30/0/3 of 33, median lead +0.213 % [-0.084, +0.708], sign test (one-sided) p = 7.01e-07, Holm 1.19e-05
+development              SpikeTorso-N vs SpikeTorso: 21/1/11 of 33, median lead +0.001 % [-0.141, +0.675], sign test (two-sided) p = 0.11, Holm 0.881
+development              SpikeTorso-N vs SpikeTorso-N one by one: 14/1/18 of 33, median lead -0.000 % [-0.538, +0.347], sign test (two-sided) p = 0.597, Holm 1
+development              SpikeTorso vs control: 29/0/4 of 33, median lead +0.140 % [-0.031, +0.418], sign test (one-sided) p = 5.46e-06, Holm 8.2e-05
+small                    SpikeTorso-N vs control: 100/0/0 of 100, median lead +0.226 % [+0.173, +0.267], sign test (one-sided) p = 7.89e-31, Holm 2.05e-29
+small                    SpikeTorso-N vs SpikeTorso: 48/4/48 of 100, median lead +0.000 % [-0.011, +0.010], sign test (two-sided) p = 1, Holm 1
+small                    SpikeTorso-N vs SpikeTorso-N one by one: 72/3/25 of 100, median lead +0.001 % [-0.009, +0.036], sign test (two-sided) p = 1.92e-06, Holm 3.07e-05
+small                    SpikeTorso vs control: 100/0/0 of 100, median lead +0.226 % [+0.173, +0.265], sign test (one-sided) p = 7.89e-31, Holm 2.05e-29
+medium                   SpikeTorso-N vs control: 100/0/0 of 100, median lead +0.462 % [+0.061, +0.810], sign test (one-sided) p = 7.89e-31, Holm 2.05e-29
+medium                   SpikeTorso-N vs SpikeTorso: 93/0/7 of 100, median lead +0.300 % [-0.253, +0.647], sign test (two-sided) p = 2.73e-20, Holm 6e-19
+medium                   SpikeTorso-N vs SpikeTorso-N one by one: 53/0/47 of 100, median lead +0.005 % [-0.445, +0.562], sign test (two-sided) p = 0.617, Holm 1
+medium                   SpikeTorso vs control: 94/0/6 of 100, median lead +0.155 % [-0.080, +0.736], sign test (one-sided) p = 1e-21, Holm 2.31e-20
+large                    SpikeTorso-N vs control: 62/0/38 of 100, median lead +0.008 % [-0.107, +0.092], sign test (one-sided) p = 0.0105, Holm 0.105
+large                    SpikeTorso-N vs SpikeTorso: 44/0/56 of 100, median lead -0.004 % [-0.111, +0.078], sign test (two-sided) p = 0.271, Holm 1
+large                    SpikeTorso-N vs SpikeTorso-N one by one: 52/0/48 of 100, median lead +0.001 % [-0.108, +0.090], sign test (two-sided) p = 0.764, Holm 1
+large                    SpikeTorso vs control: 64/0/36 of 100, median lead +0.012 % [-0.052, +0.109], sign test (one-sided) p = 0.00332, Holm 0.0398
+test set                 SpikeTorso-N vs control: 262/0/38 of 300, median lead +0.224 % [-0.107, +0.810], sign test (one-sided) p = 1.28e-42, Holm 1.28e-42
+test set                 SpikeTorso-N vs SpikeTorso: 185/4/111 of 300, median lead +0.001 % [-0.253, +0.647], sign test (two-sided) p = 2.01e-05, Holm 0.000281
+test set                 SpikeTorso-N vs SpikeTorso-N one by one: 177/3/120 of 300, median lead +0.001 % [-0.445, +0.562], sign test (two-sided) p = 0.00112, Holm 0.0146
+test set                 SpikeTorso vs control: 258/0/42 of 300, median lead +0.155 % [-0.080, +0.736], sign test (one-sided) p = 2.24e-39, Holm 6.05e-38
+PACE exact               SpikeTorso-N vs control: 23/0/10 of 33, median lead +0.020 % [-0.022, +0.409], sign test (one-sided) p = 0.0175, Holm 0.158
+PACE exact               SpikeTorso-N vs SpikeTorso: 8/0/25 of 33, median lead -0.019 % [-0.140, +0.147], sign test (two-sided) p = 0.00455, Holm 0.0501
+PACE exact               SpikeTorso-N vs SpikeTorso-N one by one: 13/0/20 of 33, median lead -0.003 % [-0.079, +0.094], sign test (two-sided) p = 0.296, Holm 1
+PACE exact               SpikeTorso vs control: 32/0/1 of 33, median lead +0.046 % [-0.000, +0.319], sign test (one-sided) p = 3.96e-09, Holm 7.52e-08
+PACE heuristic           SpikeTorso-N vs control: 56/1/1 of 58, median lead +0.520 % [-0.043, +3.956], sign test (one-sided) p = 4.02e-16, Holm 8.05e-15
+PACE heuristic           SpikeTorso-N vs SpikeTorso: 8/1/49 of 58, median lead -0.163 % [-0.965, +0.217], sign test (two-sided) p = 2.72e-08, Holm 4.89e-07
+PACE heuristic           SpikeTorso-N vs SpikeTorso-N one by one: 35/1/22 of 58, median lead +0.016 % [-1.024, +0.748], sign test (two-sided) p = 0.111, Holm 0.881
+PACE heuristic           SpikeTorso vs control: 57/1/0 of 58, median lead +0.720 % [+0.000, +3.928], sign test (one-sided) p = 6.94e-18, Holm 1.46e-16
+
+--- 600 CPU-s
+development              SpikeTorso-N vs control: 31/0/2 of 33, median lead +0.216 % [-0.021, +0.721], sign test (one-sided) p = 6.54e-08, Holm 9.81e-07
+development              SpikeTorso-N vs SpikeTorso: 20/2/11 of 33, median lead +0.001 % [-0.160, +0.513], sign test (two-sided) p = 0.15, Holm 0.898
+development              SpikeTorso-N vs SpikeTorso-N one by one: 18/0/15 of 33, median lead +0.000 % [-0.212, +0.207], sign test (two-sided) p = 0.728, Holm 1
+development              SpikeTorso vs control: 31/0/2 of 33, median lead +0.208 % [-0.031, +0.583], sign test (one-sided) p = 6.54e-08, Holm 9.81e-07
+small                    SpikeTorso-N vs control: 100/0/0 of 100, median lead +0.222 % [+0.167, +0.267], sign test (one-sided) p = 7.89e-31, Holm 2.05e-29
+small                    SpikeTorso-N vs SpikeTorso: 46/2/52 of 100, median lead -0.000 % [-0.014, +0.002], sign test (two-sided) p = 0.614, Holm 1
+small                    SpikeTorso-N vs SpikeTorso-N one by one: 63/9/28 of 100, median lead +0.000 % [-0.002, +0.024], sign test (two-sided) p = 0.000313, Holm 0.00375
+small                    SpikeTorso vs control: 100/0/0 of 100, median lead +0.222 % [+0.167, +0.267], sign test (one-sided) p = 7.89e-31, Holm 2.05e-29
+medium                   SpikeTorso-N vs control: 100/0/0 of 100, median lead +0.497 % [+0.281, +0.779], sign test (one-sided) p = 7.89e-31, Holm 2.05e-29
+medium                   SpikeTorso-N vs SpikeTorso: 88/0/12 of 100, median lead +0.246 % [-0.263, +0.614], sign test (two-sided) p = 1.91e-15, Holm 3.44e-14
+medium                   SpikeTorso-N vs SpikeTorso-N one by one: 47/0/53 of 100, median lead -0.006 % [-0.273, +0.222], sign test (two-sided) p = 0.617, Holm 1
+medium                   SpikeTorso vs control: 100/0/0 of 100, median lead +0.254 % [+0.019, +0.690], sign test (one-sided) p = 7.89e-31, Holm 2.05e-29
+large                    SpikeTorso-N vs control: 88/0/12 of 100, median lead +0.031 % [-0.022, +0.106], sign test (one-sided) p = 9.56e-16, Holm 1.82e-14
+large                    SpikeTorso-N vs SpikeTorso: 52/0/48 of 100, median lead +0.002 % [-0.090, +0.064], sign test (two-sided) p = 0.764, Holm 1
+large                    SpikeTorso-N vs SpikeTorso-N one by one: 51/0/49 of 100, median lead +0.001 % [-0.086, +0.102], sign test (two-sided) p = 0.92, Holm 1
+large                    SpikeTorso vs control: 92/0/8 of 100, median lead +0.026 % [-0.029, +0.105], sign test (one-sided) p = 1.6e-19, Holm 3.53e-18
+test set                 SpikeTorso-N vs control: 288/0/12 of 300, median lead +0.222 % [-0.022, +0.779], sign test (one-sided) p = 4.55e-70, Holm 4.55e-70
+test set                 SpikeTorso-N vs SpikeTorso: 186/2/112 of 300, median lead +0.001 % [-0.263, +0.614], sign test (two-sided) p = 2.15e-05, Holm 0.000279
+test set                 SpikeTorso-N vs SpikeTorso-N one by one: 161/9/130 of 300, median lead +0.000 % [-0.273, +0.222], sign test (two-sided) p = 0.0785, Holm 0.628
+test set                 SpikeTorso vs control: 292/0/8 of 300, median lead +0.203 % [-0.029, +0.690], sign test (one-sided) p = 7.47e-76, Holm 2.02e-74
+PACE exact               SpikeTorso-N vs control: 25/0/8 of 33, median lead +0.021 % [-0.019, +0.376], sign test (one-sided) p = 0.00228, Holm 0.0228
+PACE exact               SpikeTorso-N vs SpikeTorso: 7/0/26 of 33, median lead -0.021 % [-0.135, +0.108], sign test (two-sided) p = 0.00132, Holm 0.0145
+PACE exact               SpikeTorso-N vs SpikeTorso-N one by one: 11/0/22 of 33, median lead -0.004 % [-0.084, +0.024], sign test (two-sided) p = 0.0801, Holm 0.628
+PACE exact               SpikeTorso vs control: 32/0/1 of 33, median lead +0.044 % [-0.001, +0.317], sign test (one-sided) p = 3.96e-09, Holm 6.33e-08
+PACE heuristic           SpikeTorso-N vs control: 57/1/0 of 58, median lead +0.527 % [+0.000, +3.924], sign test (one-sided) p = 6.94e-18, Holm 1.46e-16
+PACE heuristic           SpikeTorso-N vs SpikeTorso: 6/1/51 of 58, median lead -0.145 % [-0.543, +0.071], sign test (two-sided) p = 5.68e-10, Holm 9.65e-09
+PACE heuristic           SpikeTorso-N vs SpikeTorso-N one by one: 36/1/21 of 58, median lead +0.017 % [-0.197, +0.470], sign test (two-sided) p = 0.0627, Holm 0.565
+PACE heuristic           SpikeTorso vs control: 57/1/0 of 58, median lead +0.703 % [+0.000, +3.875], sign test (one-sided) p = 6.94e-18, Holm 1.46e-16
+
+development              SpikeTorso-N per rollout: rounds / n 0.594 [0.458, 0.725]; time steps / n 6.1 with the neurons of a round firing together, 7.4 one after another; 12.0 times fewer than the same network under a winner-take-all [8.7, 15.0] (33 runs)
+small                    SpikeTorso-N per rollout: rounds / n 0.625 [0.526, 0.738]; time steps / n 6.4 with the neurons of a round firing together, 7.6 one after another; 11.5 times fewer than the same network under a winner-take-all [9.9, 13.5] (100 runs)
+medium                   SpikeTorso-N per rollout: rounds / n 0.621 [0.554, 0.714]; time steps / n 7.4 with the neurons of a round firing together, 8.5 one after another; 10.1 times fewer than the same network under a winner-take-all [8.5, 11.8] (100 runs)
+large                    SpikeTorso-N per rollout: rounds / n 0.506 [0.460, 0.630]; time steps / n 5.5 with the neurons of a round firing together, 6.9 one after another; 13.7 times fewer than the same network under a winner-take-all [11.1, 15.0] (100 runs)
+test set                 SpikeTorso-N per rollout: rounds / n 0.598 [0.460, 0.738]; time steps / n 6.4 with the neurons of a round firing together, 7.6 one after another; 11.5 times fewer than the same network under a winner-take-all [8.5, 15.0] (300 runs)
+PACE exact               SpikeTorso-N per rollout: rounds / n 0.265 [0.075, 0.708]; time steps / n 3.1 with the neurons of a round firing together, 5.2 one after another; 23.5 times fewer than the same network under a winner-take-all [9.2, 80.0] (33 runs)
+PACE heuristic           SpikeTorso-N per rollout: rounds / n 0.471 [0.063, 0.919]; time steps / n 5.3 with the neurons of a round firing together, 6.7 one after another; 14.1 times fewer than the same network under a winner-take-all [7.2, 63.3] (58 runs)
+
+seeds of SpikeTorso-N at 600 CPU-s on 30 instances: median spread 0.0243 % of the score; every seed better than the control on 24

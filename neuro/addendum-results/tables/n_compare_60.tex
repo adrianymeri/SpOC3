@@ -1,0 +1,41 @@
+% written by neuro/analyze_n.py; do not edit
+\begin{tabular}{lrrrrrr}
+\toprule
+Instances & A vs B & n & A better / tie / B better & Median lead of A (\%) & Sign test p & Holm \\
+\midrule
+development & SpikeTorso-N vs control & 33 & 24 / 0 / 9 & +0.218 & 0.0068 & 0.088 \\
+development & SpikeTorso-N vs SpikeTorso & 33 & 23 / 0 / 10 & +0.005 & 0.035 & 0.35 \\
+development & SpikeTorso-N vs SpikeTorso-N one by one & 33 & 19 / 0 / 14 & +0.001 & 0.49 & 1 \\
+development & SpikeTorso vs control & 33 & 22 / 0 / 11 & +0.070 & 0.04 & 0.35 \\
+\midrule
+small & SpikeTorso-N vs control & 100 & 100 / 0 / 0 & +0.233 & 7.9e-31 & 2.1e-29 \\
+small & SpikeTorso-N vs SpikeTorso & 100 & 55 / 1 / 44 & +0.000 & 0.31 & 1 \\
+small & SpikeTorso-N vs SpikeTorso-N one by one & 100 & 76 / 1 / 23 & +0.002 & 8.5e-08 & 1.5e-06 \\
+small & SpikeTorso vs control & 100 & 100 / 0 / 0 & +0.234 & 7.9e-31 & 2.1e-29 \\
+\midrule
+medium & SpikeTorso-N vs control & 100 & 89 / 0 / 11 & +0.374 & 1.3e-16 & 3e-15 \\
+medium & SpikeTorso-N vs SpikeTorso & 100 & 77 / 0 / 23 & +0.257 & 5.5e-08 & 1e-06 \\
+medium & SpikeTorso-N vs SpikeTorso-N one by one & 100 & 52 / 0 / 48 & +0.008 & 0.76 & 1 \\
+medium & SpikeTorso vs control & 100 & 87 / 0 / 13 & +0.101 & 6.6e-15 & 1.4e-13 \\
+\midrule
+large & SpikeTorso-N vs control & 100 & 52 / 0 / 48 & +0.001 & 0.38 & 1 \\
+large & SpikeTorso-N vs SpikeTorso & 100 & 57 / 0 / 43 & +0.004 & 0.19 & 1 \\
+large & SpikeTorso-N vs SpikeTorso-N one by one & 100 & 61 / 0 / 39 & +0.007 & 0.035 & 0.35 \\
+large & SpikeTorso vs control & 100 & 40 / 0 / 60 & -0.004 & 0.98 & 1 \\
+\midrule
+test set & SpikeTorso-N vs control & 300 & 241 / 0 / 59 & +0.222 & 1.5e-27 & 1.5e-27 \\
+test set & SpikeTorso-N vs SpikeTorso & 300 & 189 / 1 / 110 & +0.002 & 5.7e-06 & 9.2e-05 \\
+test set & SpikeTorso-N vs SpikeTorso-N one by one & 300 & 189 / 1 / 110 & +0.003 & 5.7e-06 & 9.2e-05 \\
+test set & SpikeTorso vs control & 300 & 227 / 0 / 73 & +0.101 & 7.6e-20 & 1.9e-18 \\
+\midrule
+PACE exact & SpikeTorso-N vs control & 33 & 23 / 0 / 10 & +0.020 & 0.018 & 0.19 \\
+PACE exact & SpikeTorso-N vs SpikeTorso & 33 & 6 / 0 / 27 & -0.015 & 0.00032 & 0.0045 \\
+PACE exact & SpikeTorso-N vs SpikeTorso-N one by one & 33 & 15 / 0 / 18 & -0.001 & 0.73 & 1 \\
+PACE exact & SpikeTorso vs control & 33 & 32 / 1 / 0 & +0.048 & 2.3e-10 & 4.7e-09 \\
+\midrule
+PACE heuristic & SpikeTorso-N vs control & 58 & 54 / 1 / 3 & +0.502 & 2.1e-13 & 4.5e-12 \\
+PACE heuristic & SpikeTorso-N vs SpikeTorso & 58 & 9 / 1 / 48 & -0.128 & 1.5e-07 & 2.6e-06 \\
+PACE heuristic & SpikeTorso-N vs SpikeTorso-N one by one & 58 & 39 / 1 / 18 & +0.060 & 0.0075 & 0.09 \\
+PACE heuristic & SpikeTorso vs control & 58 & 56 / 1 / 1 & +0.677 & 4e-16 & 9.3e-15 \\
+\bottomrule
+\end{tabular}
